@@ -27,20 +27,9 @@ $archive = Join-Path $env:RUNNER_TEMP ([IO.Path]::GetFileName($url))
 Invoke-WebRequest -Uri $url -OutFile $archive
 if ((Get-FileHash $archive).Hash -ne $digest) { throw "$Name release digest mismatch" }
 if ($IsWindows) {
-    if ($Name -eq 'workswarm') {
-        & 7z x -y "-o$Destination" $archive | Out-Host
-        if ($LASTEXITCODE -ne 0) { throw 'Could not unpack the WorkSwarm installer' }
-        $inner = Get-ChildItem -Path $Destination -Recurse -Filter 'app-64.7z' | Select-Object -First 1
-        if ($inner) {
-            & 7z x -y "-o$Destination" $inner.FullName | Out-Host
-            if ($LASTEXITCODE -ne 0) { throw 'Could not unpack the WorkSwarm desktop app' }
-        }
-        $binaryName = 'workswarm.exe'
-    } else {
-        $p = Start-Process -FilePath $archive -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /MERGETASKS=!runcode,!desktopicon /DIR=`"$Destination`"" -Wait -PassThru
-        if ($p.ExitCode -ne 0) { throw "WorkBuddy installer exit $($p.ExitCode)" }
-        $binaryName = 'codebuddy-lite-wb.mjs'
-    }
+    $p = Start-Process -FilePath $archive -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /MERGETASKS=!runcode,!desktopicon /DIR=`"$Destination`"" -Wait -PassThru
+    if ($p.ExitCode -ne 0) { throw "$Name installer exit $($p.ExitCode)" }
+    $binaryName = if ($Name -eq 'workswarm') { 'workswarm.exe' } else { 'codebuddy-lite-wb.mjs' }
 } elseif ($Name -eq 'workswarm') {
     hdiutil attach -quiet -nobrowse -readonly -mountpoint $Destination $archive
     if ($LASTEXITCODE -ne 0) { throw 'Could not mount WorkSwarm' }

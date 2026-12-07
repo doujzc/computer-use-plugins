@@ -231,7 +231,7 @@ startup_wait_ms = 60000
                         "-b",
                         model.url + "/v1",
                     ],
-                    [*prefix, "mcp", "list"],
+                    [*prefix, "config", "mcp"],
                 ]
                 args = [
                     *prefix,

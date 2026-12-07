@@ -20,7 +20,7 @@ macOS 用独立测试窗口记录 mouseDown 和 mouseUp，并检查相邻控件�
 | Qwen Code CLI 0.29.5 | 正式扩展安装后，从宿主的工具检索和调用入口发起操作，模型收到 7,110 字节 PNG，一次点击目标，变量复用 | 0.1.1 安装后的真实对话完成截图与单击，两个对照为零 | [Windows 作业](https://github.com/doujzc/computer-use-plugins/actions/runs/47838306637/job/146695050911)。ZIP 0.1.1 为扩展自带启动器。0.1.0 的绝对命令路径导致此宿主跳过服务器。 |
 | JiuwenSwarm / WorkSwarm 0.2.8 | 0.1.2 专用配置。从应用自带的 Agent 与 Gateway 发起真实对话，`read_file` 返回 5,721 字节 PNG，复用变量，一次点中目标，前台保持 | 待验 | 在 300 × 222 的窗口对照中，文件读取器重新编码、保留宽高。一次独立运行发生 SDK 只读捕获超时，重开会话后通过。 |
 | Cline CLI 3.0.76 | 0.1.2 专用配置。`read_files` 交给模型的 7,217 字节 PNG 与 SDK 输出逐字节相同，一次点击正确目标，前台保持 | 待验 | 原配置的 OpenAI-compatible 与 Anthropic 两条路线都把 MCP 图像序列化为文本。[文件回执验收](../tests/host_image_files.py) |
-| Hermes Agent 0.23.6 | 正式 CLI 对话通过应用枚举和同会话变量复用，窗口权限另验 | 模型收到 2,988 字节 PNG，一次点中正确按钮，两个对照为零。此轮在会话结束后删除临时启动器时失败，作业状态为失败 | 自定义视觉模型须声明支持图像，使用原生图像输入。[Windows 记录](https://github.com/doujzc/computer-use-plugins/actions/runs/47847688748/job/146727745525) |
+| Hermes Agent 0.23.6 | 正式 CLI 对话通过应用枚举和变量复用；启动的 SDK 实测辅助功能和屏幕录制均为未授权，点击前停止 | 模型收到 2,988 字节 PNG，一次点中正确按钮，两个对照为零。此轮在会话结束后删除临时启动器时失败，作业状态为失败 | 自定义视觉模型须声明支持图像，使用原生图像输入。[Windows 记录](https://github.com/doujzc/computer-use-plugins/actions/runs/47847688748/job/146727745525) |
 | GitHub Copilot 的 VS Code 1.148.0 工具入口 | 独立配置通过 `--add-mcp` 安装。从真实扩展宿主的 `vscode.lm.invokeTool` 确认了服务专属标记、应用枚举与变量复用。由该宿主启动的 SDK 实测辅助功能与屏幕录制均为未授权；窗口无标题，测试在点击前停止 | 同一入口收到 2,975 字节 PNG，目标按钮一次，两个对照均为零 | 聊天面板呈现另验。[Windows 作业](https://github.com/doujzc/computer-use-plugins/actions/runs/47841972789/job/146707716981) |
 
 ## 安装、协议与待验入口

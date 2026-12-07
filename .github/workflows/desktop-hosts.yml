@@ -23,6 +23,8 @@ jobs:
         host: ${{ fromJSON(inputs.host == 'all' && '["vscode","junie","hermes","openclaw","dsh","cline","cursor","workbuddy","workswarm"]' || format('["{0}"]', inputs.host)) }}
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 20
+    env:
+      PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@v7
         with:
