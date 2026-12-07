@@ -31,6 +31,27 @@ def installation_link(editor, config):
     return link, expected
 
 
+def stop_editor(process):
+    if process.poll() is not None:
+        return
+    if sys.platform == "darwin":
+        # Only this disposable editor and its children share this group.
+        with suppress(ProcessLookupError):
+            os.killpg(process.pid, signal.SIGTERM)
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            with suppress(ProcessLookupError):
+                os.killpg(process.pid, signal.SIGKILL)
+    else:
+        subprocess.run(
+            ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+            check=False,
+            stdout=subprocess.DEVNULL,
+        )
+    process.wait(timeout=15)
+
+
 def verify(editor, binary, config):
     mac = sys.platform == "darwin" and editor == "cursor"
     if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted" or not (
@@ -159,23 +180,7 @@ def verify(editor, binary, config):
                 f"{editor} did not persist the service. Visible labels: {sorted(labels)[:65]}"
             )
         finally:
-            if process.poll() is None:
-                if mac:
-                    # Only this disposable editor and its children share this group.
-                    with suppress(ProcessLookupError):
-                        os.killpg(process.pid, signal.SIGTERM)
-                    try:
-                        process.wait(timeout=5)
-                    except subprocess.TimeoutExpired:
-                        with suppress(ProcessLookupError):
-                            os.killpg(process.pid, signal.SIGKILL)
-                else:
-                    subprocess.run(
-                        ["taskkill", "/PID", str(process.pid), "/T", "/F"],
-                        check=False,
-                        stdout=subprocess.DEVNULL,
-                    )
-                process.wait(timeout=15)
+            stop_editor(process)
 
 
 if __name__ == "__main__":

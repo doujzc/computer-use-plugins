@@ -19,6 +19,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
+      - run: python tests/test_editor_shutdown.py
       - name: Import the portable configuration into the signed macOS editor
         shell: bash
         run: |
