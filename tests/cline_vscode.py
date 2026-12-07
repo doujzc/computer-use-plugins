@@ -37,6 +37,7 @@ async def configure(frame, model):
     if not await key.count():
         key = frame.locator('input[type="password"]')
     await key.fill("local-fixture")
+    await key.press("Tab")
     await frame.get_by_text("Use custom base URL", exact=True).click()
     url_field = frame.locator('input[placeholder="Default: https://api.anthropic.com"]')
     await url_field.fill(model.url)
@@ -103,6 +104,8 @@ async def verify(binary, vsix, config):
         if await asyncio.wait_for(installer.wait(), 75):
             raise RuntimeError("VS Code could not install the official Cline extension")
         model = Model()
+        # The local Anthropic provider also reads these from the extension host.
+        env.update(ANTHROPIC_API_KEY="local-fixture", ANTHROPIC_BASE_URL=model.url)
         process = await asyncio.create_subprocess_exec(
             str(binary),
             *flags,
