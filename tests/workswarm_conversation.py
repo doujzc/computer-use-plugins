@@ -1,0 +1,219 @@
+"""Use the released WorkSwarm desktop's own Gateway, agent, model loop and local reader."""
+
+import argparse
+import asyncio
+import json
+import os
+import re
+import signal
+import socket
+from contextlib import nullcontext
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from uuid import uuid4
+
+import yaml
+from host_image_files import NativeReader
+from macos_window import check as macos_window
+from model_endpoint import Model
+from websockets.asyncio.client import connect
+from windows_window import check as windows_window
+
+
+def port():
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        return listener.getsockname()[1]
+
+
+async def verify(binary, config, fixture, windows):
+    # WorkSwarm binds a filesystem Unix socket in the workspace on macOS.
+    with TemporaryDirectory(
+        prefix="workswarm-", dir=None if os.name == "nt" else "/tmp"
+    ) as tmp:
+        root = Path(tmp)
+        model = Model()
+        services = []
+        settings = {
+            "API_BASE": model.url + "/v1",
+            "API_KEY": "local-fixture",
+            "MODEL_NAME": "desktop-test",
+            "MODEL_PROVIDER": "OpenAI",
+        }
+        agent_port, gateway_port, web_port = port(), port(), port()
+        env = dict(
+            os.environ,
+            **settings,
+            JIUWENSWARM_DATA_DIR=tmp,
+            JIUWENSWARM_ELECTRON="1",
+            JIUWENSWARM_DESKTOP="1",
+            AGENT_SERVER_PORT=str(agent_port),
+            AGENT_PORT=str(agent_port),
+            GATEWAY_PORT=str(gateway_port),
+            WEB_PORT=str(web_port),
+            AGENT_SERVER_URL=f"ws://127.0.0.1:{agent_port}",
+        )
+        try:
+            prep = await asyncio.create_subprocess_exec(
+                binary,
+                "--desktop-prepare-runtime-workspace",
+                env=env,
+                cwd=root,
+                stdout=asyncio.subprocess.DEVNULL,
+            )
+            if await asyncio.wait_for(prep.wait(), 100):
+                raise RuntimeError(
+                    "WorkSwarm could not initialize its isolated workspace"
+                )
+            path = root / "config/config.yaml"
+            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+            data["mcp"]["servers"] = yaml.safe_load(config.read_text(encoding="utf-8"))[
+                "mcp"
+            ]["servers"]
+            data.setdefault("react", {})["enable_read_image_multimodal"] = True
+            path.write_text(
+                yaml.safe_dump(data, allow_unicode=True, sort_keys=False),
+                encoding="utf-8",
+            )
+            dotenv = root / "config/.env"
+            text = dotenv.read_text(encoding="utf-8") if dotenv.exists() else ""
+            for key, value in settings.items():
+                text = (
+                    re.sub("^" + key + "=.*$", "", text, flags=re.MULTILINE)
+                    + f"\n{key}={json.dumps(value)}\n"
+                )
+            dotenv.write_text(text, encoding="utf-8")
+            env["JIUWENSWARM_RUNTIME_WORKSPACE_READY"] = "1"
+            for name in ("agent", "gateway"):
+                logpath = root / (name + ".log")
+                with logpath.open("wb") as log:
+                    services.append(
+                        await asyncio.create_subprocess_exec(
+                            binary,
+                            "--desktop-run-" + name,
+                            cwd=root,
+                            env=env,
+                            stdout=log,
+                            stderr=log,
+                            start_new_session=os.name != "nt",
+                        )
+                    )
+            async with asyncio.timeout(55):
+                while True:
+                    try:
+                        ws = await connect(
+                            f"ws://127.0.0.1:{gateway_port}/tui",
+                            open_timeout=2,
+                            close_timeout=2,
+                            max_size=32 * 1024 * 1024,
+                        )
+                        break
+                    except OSError:
+                        await asyncio.sleep(0.35)
+            session = "desktop-acceptance-" + uuid4().hex
+            workspace = str(root / "agent/workspace")
+            async with ws:
+                await ws.recv()
+                prompt = "Use the installed openJiuwen MCP service to operate the test window."
+                await ws.send(
+                    json.dumps(
+                        {
+                            "type": "req",
+                            "id": "acceptance",
+                            "method": "chat.send",
+                            "is_stream": True,
+                            "params": {
+                                "session_id": session,
+                                "mode": "code.normal",
+                                "content": prompt,
+                                "query": prompt,
+                                "cwd": workspace,
+                                "project_dir": workspace,
+                                "trusted_dirs": [workspace],
+                                "supports_user_interaction": False,
+                                "agent_ref": {"mode": "code.normal", "id": "default"},
+                            },
+                        }
+                    )
+                )
+
+                async def completion():
+                    async for msg in ws:
+                        event = json.loads(msg)
+                        payload = event.get(
+                            "payload", event.get("data", event.get("result", {}))
+                        )
+                        if event.get(
+                            "event", event.get("type")
+                        ) == "chat.final" and payload.get("is_complete"):
+                            return
+
+                done = asyncio.create_task(completion())
+                try:
+                    first, _ = await model.execute(
+                        "token=42\nprint('directory',isinstance(computer.list_apps(),list))"
+                    )
+                    assert "directory True" in first, first
+                    second, _ = await model.execute("print('retained',token)")
+                    assert "retained 42" in second, second
+                    reader = NativeReader(model, "read_file")
+                    if windows:
+                        await windows_window(lambda: nullcontext(reader))
+                    elif fixture:
+                        await macos_window(fixture, lambda: nullcontext(reader))
+                    model.finish(verified=True)
+                    await asyncio.wait_for(done, 20)
+                    print(
+                        f"PASS WorkSwarm desktop Gateway finished the conversation after {model.count} calls"
+                    )
+                finally:
+                    done.cancel()
+        except Exception:
+            for name in ("gateway", "agent"):
+                log = root / (name + ".log")
+                if log.exists():
+                    lines = [
+                        s[:280]
+                        for s in log.read_text(
+                            encoding="utf-8", errors="replace"
+                        ).splitlines()
+                        if "error" in s.lower() or "failed" in s.lower()
+                    ]
+                    print(name, "\n".join(lines[-4:]), flush=True)
+            raise
+        finally:
+            model.finish()
+            for child in reversed(services):
+                if child.returncode is None:
+                    if os.name == "nt":
+                        stop = await asyncio.create_subprocess_exec(
+                            "taskkill",
+                            "/PID",
+                            str(child.pid),
+                            "/T",
+                            "/F",
+                            stdout=asyncio.subprocess.DEVNULL,
+                        )
+                        await stop.wait()
+                    else:
+                        os.killpg(child.pid, signal.SIGTERM)
+                    try:
+                        await asyncio.wait_for(child.wait(), 8)
+                    except TimeoutError:
+                        child.kill()
+                        await child.wait()
+            model.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("binary", type=Path)
+    parser.add_argument("config", type=Path)
+    parser.add_argument("--macos-fixture", type=Path)
+    parser.add_argument("--windows-fixture", action="store_true")
+    args = parser.parse_args()
+    asyncio.run(
+        verify(
+            args.binary.resolve(), args.config, args.macos_fixture, args.windows_fixture
+        )
+    )

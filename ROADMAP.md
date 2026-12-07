@@ -20,7 +20,7 @@
 | CLI 双平台已验收 | Kimi Code | 桌面版和 CLI 共用 MCP 配置，各用一个新会话验证 | [桌面与 CLI 配置](https://www.kimi.com/code/docs/en/kimi-code-desktop/settings-and-extensions.html) |
 | CLI 双平台已验收 | Qwen Code | 对照 QwenLM 已提供的桌面操作能力，根据实测差异确定 openJiuwen 版的用途 | [Qwen Code MCP](https://github.com/QwenLM/qwen-code/blob/main/docs/users/features/mcp.md) · [QwenLM 桌面操作项目](https://github.com/QwenLM/open-computer-use) |
 | CLI 已注册，待登录 | Qoder | 先交付并验证 Qoder CLI 的本地 MCP 安装方式 | [Qoder CLI](https://docs.qoder.com/cli/mcp-servers) |
-| Windows 已验证操作，图像待验 | Hermes Agent | 通过本地 stdio 配置接入，在桌面所在的机器上验证任务 | [Hermes MCP](https://github.com/NousResearch/hermes-agent/blob/main/website/docs/user-guide/features/mcp.md) |
+| Windows 已验证截图与点击 | Hermes Agent | 通过本地 stdio 配置接入，在桌面所在的机器上验证任务 | [Hermes MCP](https://github.com/NousResearch/hermes-agent/blob/main/website/docs/user-guide/features/mcp.md) |
 | CLI 已安装，待登录 | Kiro | 以 Power 封装本地 MCP，在 IDE 和 CLI 分别核验 | [Kiro Powers](https://kiro.dev/docs/powers/create/) |
 | CLI 双平台已验收 | JetBrains Junie | 先从 Junie CLI 接入，单独记录 JetBrains IDE 入口的兼容结果 | [Junie MCP](https://junie.jetbrains.com.cn/docs/junie-cli-mcp-configuration.html) |
 | macOS 对话已验收 | JiuwenSwarm（WorkSwarm） | 上游 v0.2.8 已提供 `computer_use` 子 Agent。先实测现行版本的安装、桌面操作和可见反馈，按具体缺口决定补指引、适配层或向上游反馈 | [上游发行说明](https://github.com/openJiuwen-ai/jiuwenswarm/releases/tag/v0.2.8) |

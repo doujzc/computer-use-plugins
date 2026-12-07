@@ -9,6 +9,7 @@ import json
 import queue
 import re
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from uuid import uuid4
 
@@ -204,14 +205,7 @@ class Model:
                         except queue.Empty:
                             token = None
                 elif names:
-                    model.last_tools = [
-                        n
-                        for n in names
-                        if any(
-                            k in n.lower()
-                            for k in ("mcp", "tool", "computer", "desktop", "search")
-                        )
-                    ][:18]
+                    model.last_tools = names
                 args = (
                     {"title": "Verify desktop integration", "code": token}
                     if token
@@ -286,6 +280,8 @@ class Model:
                         model.discoveries += 1
                         break
                 tool_call = bool(token or (name and not desktop))
+                if names and not tool_call and not model.finished:
+                    time.sleep(0.5)
                 if (
                     model.finished
                     and not model.completed_with_tool

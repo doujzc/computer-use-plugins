@@ -18,12 +18,15 @@ def verify(binary, config):
         root = Path(tmp)
         profile = root / "profile"
         profile.mkdir()
-        (profile / "mcp.json").write_bytes(config.read_bytes())
+        project_config = root / ".cursor"
+        project_config.mkdir()
+        (project_config / "mcp.json").write_bytes(config.read_bytes())
         env = dict(os.environ, CURSOR_CONFIG_DIR=str(profile))
         env.pop("CURSOR_API_KEY", None)
         for args in (
             ["--version"],
             ["mcp", "--help"],
+            ["mcp", "enable", "openjiuwen-computer-use"],
             ["mcp", "list"],
             ["mcp", "list-tools", "openjiuwen-computer-use"],
         ):

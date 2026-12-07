@@ -156,6 +156,7 @@ startup_wait_ms = 60000
             elif host == "hermes":
                 env.update(
                     HERMES_HOME=str(profile),
+                    HERMES_DISABLE_LAZY_INSTALLS="1",
                     OPENAI_API_KEY="local-fixture",
                     OPENAI_BASE_URL=model.url + "/v1",
                 )
@@ -213,9 +214,9 @@ startup_wait_ms = 60000
             elif host == "cline":
                 config = profile / "mcp.json"
                 env.update(CLINE_MCP_SETTINGS_PATH=str(config))
-                server = json.loads(
+                config.write_bytes(
                     (Path(market).parent / "config" / "cline.json").read_bytes()
-                )["mcpServers"][NAME]
+                )
                 prefix = ["--config", str(profile), "--data-dir", str(profile / "data")]
                 commands = [
                     [
@@ -230,16 +231,7 @@ startup_wait_ms = 60000
                         "-b",
                         model.url + "/v1",
                     ],
-                    [
-                        *prefix,
-                        "mcp",
-                        "install",
-                        NAME,
-                        "--yes",
-                        "--",
-                        server["command"],
-                        *server["args"],
-                    ],
+                    [*prefix, "mcp", "list"],
                 ]
                 args = [
                     *prefix,

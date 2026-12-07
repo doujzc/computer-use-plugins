@@ -9,7 +9,7 @@ on:
         default: windows-2025
       host:
         type: choice
-        options: [all, vscode, junie, hermes, openclaw, dsh, cline, cursor]
+        options: [all, vscode, junie, hermes, openclaw, dsh, cline, cursor, workbuddy, workswarm]
         default: all
 
 permissions:
@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        host: ${{ fromJSON(inputs.host == 'all' && '["vscode","junie","hermes","openclaw","dsh","cline","cursor"]' || format('["{0}"]', inputs.host)) }}
+        host: ${{ fromJSON(inputs.host == 'all' && '["vscode","junie","hermes","openclaw","dsh","cline","cursor","workbuddy","workswarm"]' || format('["{0}"]', inputs.host)) }}
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 20
     steps:
@@ -31,7 +31,7 @@ jobs:
         with:
           python-version: ${{ matrix.host == 'hermes' && '3.14' || '3.12' }}
       - uses: actions/setup-node@v7
-        if: matrix.host == 'openclaw' || matrix.host == 'dsh' || matrix.host == 'cline'
+        if: matrix.host == 'openclaw' || matrix.host == 'dsh' || matrix.host == 'cline' || matrix.host == 'workbuddy'
         with:
           node-version: 24
       - name: Install the published OpenClaw Gateway and node host
@@ -69,6 +69,9 @@ jobs:
       - name: Prepare a Windows console for Junie
         if: matrix.host == 'junie' && runner.os == 'Windows'
         run: python -m pip install pywinpty==3.1.2
+      - name: Install the WorkSwarm test client
+        if: matrix.host == 'workswarm'
+        run: python -m pip install websockets==15.0.1 PyYAML==6.0.3
       - name: Exercise the installed host with the platform's portable kit
         if: matrix.host != 'dsh'
         shell: pwsh
@@ -77,7 +80,9 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $dest = Join-Path $env:RUNNER_TEMP 'agent-client'
-          if ($env:TEST_HOST -eq 'hermes') {
+          if ($env:TEST_HOST -in 'workswarm', 'workbuddy') {
+            $binary = & ./tests/install_desktop_host.ps1 -Name $env:TEST_HOST -Destination $dest
+          } elseif ($env:TEST_HOST -eq 'hermes') {
             $exe = if ($IsWindows) { 'Scripts/hermes.exe' } else { 'bin/hermes' }
             $binary = (Resolve-Path (Join-Path '.host/hermes/.venv' $exe)).Path
           } elseif ($env:TEST_HOST -eq 'cursor') {

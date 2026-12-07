@@ -1,12 +1,39 @@
 """Run the installed native host binary on the CI runner, from a clean host profile."""
 
 import argparse
+import errno
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import zipfile
+from contextlib import contextmanager
 from pathlib import Path
+
+
+@contextmanager
+def installed_kit_directory():
+    directory = Path(tempfile.mkdtemp(prefix="desktop-kit-"))
+    try:
+        yield directory
+    finally:
+        deadline = time.monotonic() + 25
+        while True:
+            try:
+                shutil.rmtree(directory)
+                break
+            except OSError as error:
+                # Windows can still hold the executable while a host's last
+                # stdio child is responding to EOF after the host exits.
+                if (
+                    os.name != "nt"
+                    or error.errno not in (errno.EACCES, errno.EBUSY, errno.ENOTEMPTY)
+                    or time.monotonic() >= deadline
+                ):
+                    raise
+                time.sleep(0.5)
 
 
 def main():
@@ -26,6 +53,8 @@ def main():
             "hermes",
             "vscode",
             "openclaw",
+            "workswarm",
+            "workbuddy",
         ),
     )
     parser.add_argument("node_modules", type=Path, nargs="?")
@@ -58,13 +87,14 @@ def main():
         command = [sys.executable, root / "tests/openclaw_host.py"]
     elif args.name == "vscode":
         command = [sys.executable, root / "tests/vscode_host.py"]
+    elif args.name == "workswarm":
+        command = [sys.executable, root / "tests/workswarm_conversation.py"]
     else:
         command = [sys.executable, root / "tests/chat_host.py", args.name]
     sys.path.insert(0, str(root / "packaging"))
     from build import portable
 
-    with tempfile.TemporaryDirectory(prefix="desktop-kit-") as tmp:
-        directory = Path(tmp)
+    with installed_kit_directory() as directory:
         source = directory / "unpacked"
         archive = portable(directory, directory, windows)
         with zipfile.ZipFile(archive) as bundle:
@@ -92,6 +122,8 @@ def main():
             config = edition / "config" / "vscode.json"
         elif args.name == "openclaw":
             config = edition / "config" / "openclaw-node.json"
+        elif args.name == "workswarm":
+            config = edition / "config" / "jiuwenswarm.yaml"
         else:
             config = edition / "marketplace"
         command += [options[0].resolve(), config]
