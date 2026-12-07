@@ -2,7 +2,7 @@
 let nextId = 0;
 let availableModes;
 let displayMode = 'inline';
-let player, observer, closed = false;
+let player, observer, observation, showObservation, closed = false;
 const pending = new Map();
 
 function notify(method, params) {
@@ -30,6 +30,7 @@ function dispose() {
   closed = true;
   observer?.disconnect();
   player?.dispose();
+  observation = undefined;
   for (const { reject, timeout } of pending.values()) {
     clearTimeout(timeout);
     reject(new Error('Preview closed'));
@@ -40,7 +41,17 @@ function dispose() {
 addEventListener('pagehide', dispose, { once: true });
 addEventListener('message', ({ source, data }) => {
   if (source !== parent || data?.jsonrpc !== '2.0') return;
+  if (closed && data.method !== 'ui/resource-teardown') return;
   if (data.method === 'ui/notifications/host-context-changed') updateContext(data.params);
+  if (data.method === 'ui/notifications/tool-result') {
+    const blocks = data.params?.content;
+    const last = Array.isArray(blocks) && blocks.findLast(block => block.type === 'image' &&
+      ['image/png', 'image/jpeg', 'image/webp'].includes(block.mimeType) && typeof block.data === 'string');
+    if (last) {
+      observation = { available: true, generation: 'observation', name: '本次操作截图', image: last.data };
+      showObservation?.();
+    }
+  }
   if (data.method === 'ui/resource-teardown') {
     dispose();
     parent.postMessage({ jsonrpc: '2.0', id: data.id, result: {} }, '*');
@@ -61,7 +72,17 @@ async function openView() {
   if (closed) return;
   updateContext(ready.hostContext);
   notify('ui/notifications/initialized', {});
-  const frames = mcpPreview({ readResource: params => request('resources/read', params) });
+  const stream = mcpPreview({ readResource: params => request('resources/read', params) });
+  const frames = { subscribe(receive) {
+    let live = false;
+    showObservation = () => { if (!live && observation) receive(observation); };
+    showObservation();
+    const disconnect = stream.subscribe(frame => {
+      live = Boolean(frame.available && frame.image);
+      receive(live || !observation ? frame : observation);
+    });
+    return () => { showObservation = undefined; disconnect(); };
+  } };
   player = ComputerUsePreview.mount(document.body, frames, {
     async requestDisplayMode() {
       const mode = displayMode === 'pip' ? 'inline' : 'pip';

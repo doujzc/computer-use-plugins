@@ -2,10 +2,14 @@ name: Desktop plugin acceptance
 
 on:
   push:
-    paths: ['runtime/desktop.py', 'runtime/host_*', 'tests/**', 'plugins/**', 'hosts/**', 'packaging/**', '.github/workflows/desktop-plugins.yml']
+    paths: ['runtime/desktop.py', 'runtime/host_*', 'tests/stdio.py', 'tests/marketplace.py', 'tests/host_image_files.py', 'tests/windows_window.py', 'tests/desktop-form.ps1', 'plugins/**', 'hosts/configs.py', 'packaging/**', '.github/workflows/desktop-plugins.yml']
   pull_request:
-    paths: ['runtime/desktop.py', 'runtime/host_*', 'tests/**', 'plugins/**', 'hosts/**', 'packaging/**', '.github/workflows/desktop-plugins.yml']
+    paths: ['runtime/desktop.py', 'runtime/host_*', 'tests/stdio.py', 'tests/marketplace.py', 'tests/host_image_files.py', 'tests/windows_window.py', 'tests/desktop-form.ps1', 'plugins/**', 'hosts/configs.py', 'packaging/**', '.github/workflows/desktop-plugins.yml']
   workflow_dispatch:
+
+concurrency:
+  group: desktop-plugin-acceptance-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

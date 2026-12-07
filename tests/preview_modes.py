@@ -18,13 +18,20 @@ const iframe = document.querySelector("iframe");
 const frameImage = document.createElement("canvas").toDataURL("image/jpeg").split(",")[1];
 window.requests = [];
 addEventListener("message", ({data, source}) => {
-  if (source !== iframe.contentWindow || data.jsonrpc !== "2.0" || !("id" in data)) return;
+  if (source !== iframe.contentWindow || data.jsonrpc !== "2.0") return;
+  if (data.method === 'ui/notifications/initialized' && window.snapshotOnly) {
+    const canvas = document.createElement('canvas'); canvas.width = 23; canvas.height = 17;
+    source.postMessage({jsonrpc:'2.0', method:'ui/notifications/tool-result', params:{
+      content:[{type:'image',mimeType:'image/png',data:canvas.toDataURL().split(',')[1]}]}},'*');
+  }
+  if (!("id" in data)) return;
   let result;
   if (data.method === "ui/initialize") {
     result = {hostContext: {displayMode: "inline", availableDisplayModes: window.modes}};
   } else if (data.method === "resources/read") {
     const value = data.params.uri.endsWith("/source") ? {url: null} :
-      {generation: 1, sequence: 1, available: true, name: "Test window", image: frameImage};
+      (window.snapshotOnly ? {generation:0, sequence:0, available:false} :
+      {generation: 1, sequence: 1, available: true, name: "Test window", image: frameImage});
     result = {contents: [{text: JSON.stringify(value)}]};
   } else if (data.method === "ui/request-display-mode") {
     window.requests.push(data.params.mode);
@@ -101,6 +108,26 @@ async def verify(config, chrome):
                 assert await page.evaluate("window.requests") == expected
                 assert len(context.pages) == 1
             print(f"PASS host modes {modes}, expand requested {expected}")
+        async with await browser.new_context() as context:
+            page = await context.new_page()
+            await page.route("http://localhost/host", partial(serve_html, HOST))
+            await page.route("http://localhost/view", partial(serve_html, web))
+            await page.goto("http://localhost/host")
+            await page.evaluate(
+                "window.snapshotOnly=true;document.querySelector('iframe').src='/view'"
+            )
+            frame = page.frame_locator("iframe")
+            await frame.get_by_text("本次操作截图").wait_for(
+                state="attached", timeout=2500
+            )
+            assert await frame.locator("canvas").evaluate("e=>[e.width,e.height]") == [
+                23,
+                17,
+            ]
+            assert await page.evaluate("window.requests") == []
+            print(
+                "PASS the current tool screenshot kept its original pixels without a live stream"
+            )
         await browser.close()
 
 
