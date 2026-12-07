@@ -12,7 +12,7 @@
 | GitHub Copilot in VS Code | 点击安装页的 VS Code，确认服务器后在本地窗口的 Chat 工具列表中启用。手工配置使用 `vscode.json`。[官方文档](https://code.visualstudio.com/api/extension-guides/ai/mcp) |
 | Cursor | 点击安装页的 Cursor，在 MCP 面板启用服务。支持插件的版本也可以加载 `marketplace/plugins/openjiuwen-computer-use`。[官方文档](https://cursor.com/docs/reference/plugins) |
 | Google Antigravity | 执行 `agy plugin install "<marketplace目录>/plugins/openjiuwen-computer-use"`，在新会话的 `/mcp` 或桌面 Customizations 确认工具。CLI 可在 `modelProvider` 为 `gemini` 时通过 `GOOGLE_GEMINI_BASE_URL` 指向自选的 Gemini 兼容端点。IDE 也可将标准 `mcp.json` 的服务项导入 MCP 配置。[官方文档](https://antigravity.google/docs/build-plugins/) |
-| Claude Desktop / Cowork | 在桌面应用的 Settings → Extensions 选择下载的 `.mcpb` 本地扩展。它使用宿主管理的 uv。分别在聊天和 Cowork 会话查看已启用的工具。[官方文档](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop) |
+| Claude Desktop / Cowork | 在 Settings → Desktop app，点击 Extensions 旁的 Manage。打开 Advanced settings → Install Extension…，选择发行页的 `.mcpb`。旧版从 Settings → Extensions 进入。它使用宿主管理的 uv。分别在聊天和 Cowork 会话查看已启用的工具。[官方文档](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop) |
 | OpenCode | 将 `opencode.json` 的 `mcp` 项合并到本地项目或用户配置，执行 `opencode mcp list`。桌面应用打开同一个项目。[官方文档](https://opencode.ai/docs/mcp-servers/) |
 | Cline | 在 MCP Servers 的配置页打开 `cline_mcp_settings.json`，加入 `config/cline.json` 中的服务。截图回执提供路径，Agent 用宿主的 `read_files` 读取原图。[官方文档](https://docs.cline.bot/mcp/configuring-mcp-servers) |
 | TRAE 中国版 | 点击安装页的 TRAE 中国版，在 IDE 的 MCP 面板核对启动命令并确认。[官方文档](https://docs.trae.cn/ide_mcp-server-install-links) |

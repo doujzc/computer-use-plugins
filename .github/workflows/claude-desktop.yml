@@ -23,3 +23,23 @@ jobs:
           if ((Get-FileHash $bundle).Hash -ne '6073cef33341306ba09b52c37821edf5568ea030d34253436820c06861660cf7') { throw 'MCPB checksum mismatch' }
           Add-AppxPackage -Path $pkg
           & ./tests/claude_desktop.ps1 -Bundle $bundle
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Verify the server declared in the released extension
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $application = Get-AppxPackage -Name Claude
+          if (-not $application.InstallLocation) { throw 'Claude Desktop installation is missing' }
+          $uv = Get-ChildItem -LiteralPath $application.InstallLocation -Recurse -Filter uv.exe -File -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($uv) {
+            $env:Path = "$($uv.Directory.FullName);$env:Path"
+            Write-Host 'Using the uv executable from Claude Desktop'
+          } else {
+            python -m pip install uv==0.12.5
+            if ($LASTEXITCODE) { throw 'uv installation failed' }
+            Write-Host 'Using the reference uv executable'
+          }
+          uv --version
+          python tests/mcpb_runtime.py "$env:RUNNER_TEMP/openjiuwen-computer-use-0.1.5.mcpb" --windows-fixture
