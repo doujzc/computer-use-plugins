@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import json
 import os
+import plistlib
 import re
 import socket
 import sys
@@ -32,10 +33,22 @@ async def verify(bundle, config):
         reservation.bind(("127.0.0.1", 0))
         port = reservation.getsockname()[1]
         reservation.close()
-        binary = bundle / "Contents/MacOS/Cursor"
-        profile = Path.home() / "Library/Application Support/Cursor"
+        info = plistlib.loads((bundle / "Contents/Info.plist").read_bytes())
+        product = json.loads(
+            (bundle / "Contents/Resources/app/product.json").read_bytes()
+        )
+        binary = bundle / "Contents/MacOS" / info["CFBundleExecutable"]
+        profile = Path.home() / "Library/Application Support" / product["nameShort"]
+        print(
+            "Signed editor:",
+            bundle.name,
+            info["CFBundleShortVersionString"],
+            product.get("urlProtocol"),
+            flush=True,
+        )
         sources = [
             Path.home() / ".cursor/mcp.json",
+            Path.home() / product["dataFolderName"] / "mcp.json",
             profile / "User/mcp.json",
             workspace / ".cursor/mcp.json",
         ]
