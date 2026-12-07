@@ -9,6 +9,7 @@ import signal
 import socket
 from contextlib import nullcontext
 from pathlib import Path
+from secrets import token_urlsafe
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
@@ -57,7 +58,22 @@ async def stop_apple_workers(binary, root):
             raise RuntimeError(f"WorkSwarm test worker {pid} did not exit")
 
 
-async def verify(binary, config, fixture, windows):
+async def verify_tools(model, fixture, windows):
+    first, _ = await model.execute(
+        "token=42\nprint('directory',isinstance(computer.list_apps(),list))"
+    )
+    assert "directory True" in first, first
+    second, _ = await model.execute("print('retained',token)")
+    assert "retained 42" in second, second
+    reader = NativeReader(model, "read_file")
+    if windows:
+        await windows_window(lambda: nullcontext(reader))
+    elif fixture:
+        await macos_window(fixture, lambda: nullcontext(reader))
+    model.finish(verified=True)
+
+
+async def verify(binary, config, fixture, windows, web_config):
     # WorkSwarm binds a filesystem Unix socket in the workspace on macOS.
     with TemporaryDirectory(
         prefix="workswarm-",
@@ -73,6 +89,8 @@ async def verify(binary, config, fixture, windows):
             "MODEL_PROVIDER": "OpenAI",
         }
         agent_port, gateway_port, web_port = port(), port(), port()
+        frontend_port = port()
+        desktop_token = token_urlsafe(28)
         env = dict(
             os.environ,
             **settings,
@@ -83,6 +101,8 @@ async def verify(binary, config, fixture, windows):
             AGENT_PORT=str(agent_port),
             GATEWAY_PORT=str(gateway_port),
             WEB_PORT=str(web_port),
+            FRONTEND_HOST="127.0.0.1",
+            FRONTEND_PORT=str(frontend_port),
             AGENT_SERVER_URL=f"ws://127.0.0.1:{agent_port}",
         )
         try:
@@ -99,9 +119,12 @@ async def verify(binary, config, fixture, windows):
                 )
             path = root / "config/config.yaml"
             data = yaml.safe_load(path.read_text(encoding="utf-8"))
-            data["mcp"]["servers"] = yaml.safe_load(config.read_text(encoding="utf-8"))[
-                "mcp"
-            ]["servers"]
+            # The Web chat uses the user's registered connectors and per-chat switch.
+            data["mcp"]["servers"] = (
+                []
+                if web_config
+                else yaml.safe_load(config.read_bytes())["mcp"]["servers"]
+            )
             data.setdefault("react", {})["enable_read_image_multimodal"] = True
             path.write_text(
                 yaml.safe_dump(data, allow_unicode=True, sort_keys=False),
@@ -116,7 +139,10 @@ async def verify(binary, config, fixture, windows):
                 )
             dotenv.write_text(text, encoding="utf-8")
             env["JIUWENSWARM_RUNTIME_WORKSPACE_READY"] = "1"
-            for name in ("agent", "gateway"):
+            services_to_start = (
+                ("agent", "gateway", "web") if web_config else ("agent", "gateway")
+            )
+            for name in services_to_start:
                 logpath = root / (name + ".log")
                 with logpath.open("wb") as log:
                     services.append(
@@ -124,12 +150,27 @@ async def verify(binary, config, fixture, windows):
                             binary,
                             "--desktop-run-" + name,
                             cwd=binary.parent,
-                            env=env,
+                            env=dict(env, JIUWENSWARM_DESKTOP_TOKEN=desktop_token)
+                            if name == "web"
+                            else env,
                             stdout=log,
                             stderr=log,
                             start_new_session=os.name != "nt",
                         )
                     )
+            if web_config:
+                from workswarm_web import chat
+
+                await chat(
+                    frontend_port,
+                    desktop_token,
+                    web_config,
+                    lambda: verify_tools(model, fixture, windows),
+                )
+                print(
+                    f"PASS WorkSwarm Web rendered the final reply after {model.count} installed tool calls"
+                )
+                return
             async with asyncio.timeout(55):
                 while True:
                     try:
@@ -195,18 +236,7 @@ async def verify(binary, config, fixture, windows):
 
                 done = asyncio.create_task(completion())
                 try:
-                    first, _ = await model.execute(
-                        "token=42\nprint('directory',isinstance(computer.list_apps(),list))"
-                    )
-                    assert "directory True" in first, first
-                    second, _ = await model.execute("print('retained',token)")
-                    assert "retained 42" in second, second
-                    reader = NativeReader(model, "read_file")
-                    if windows:
-                        await windows_window(lambda: nullcontext(reader))
-                    elif fixture:
-                        await macos_window(fixture, lambda: nullcontext(reader))
-                    model.finish(verified=True)
+                    await verify_tools(model, fixture, windows)
                     await asyncio.wait_for(done, 20)
                     print(
                         f"PASS WorkSwarm desktop Gateway finished the conversation after {model.count} calls"
@@ -217,13 +247,14 @@ async def verify(binary, config, fixture, windows):
             for log in [
                 root / "gateway.log",
                 root / "agent.log",
+                root / "web.log",
                 *root.rglob("runtime-worker-*.stderr.log"),
             ]:
                 if log.exists():
                     lines = log.read_text(
                         encoding="utf-8", errors="replace"
                     ).splitlines()
-                    if log.name in ("agent.log", "gateway.log"):
+                    if log.name in ("agent.log", "gateway.log", "web.log"):
                         lines = [
                             s
                             for s in lines
@@ -274,11 +305,20 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
     parser.add_argument("config", type=Path)
+    parser.add_argument(
+        "--web-config",
+        type=Path,
+        help="Register this installed connector in a fresh Web chat",
+    )
     parser.add_argument("--macos-fixture", type=Path)
     parser.add_argument("--windows-fixture", action="store_true")
     args = parser.parse_args()
     asyncio.run(
         verify(
-            args.binary.resolve(), args.config, args.macos_fixture, args.windows_fixture
+            args.binary.resolve(),
+            args.config,
+            args.macos_fixture,
+            args.windows_fixture,
+            args.web_config,
         )
     )

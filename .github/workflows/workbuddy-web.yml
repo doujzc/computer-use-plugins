@@ -33,17 +33,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $tmp = $env:RUNNER_TEMP
-          if ($env:PACKAGE_SOURCE -eq 'release') {
-            $kit = & ./tests/install_published_kit.ps1 -Directory $tmp
-          } else {
-            python packaging/build.py "$tmp/dist" --asset-cache "$tmp/assets"
-            if ($LASTEXITCODE) { throw 'Candidate build failed' }
-            $archive = Get-ChildItem "$tmp/dist" -Filter 'openjiuwen-desktop-windows-x64-*.zip'
-            Expand-Archive $archive.FullName "$tmp/kit"
-            & "$tmp/kit/uv.exe" run --no-config --no-project --script "$tmp/kit/install.py" --prefix "$tmp/installed kit"
-            if ($LASTEXITCODE) { throw 'Installation failed' }
-            $kit = (Get-ChildItem "$tmp/installed kit" -Directory).FullName
-          }
+          $kit = & ./tests/install_published_kit.ps1 -Directory $tmp -Package $env:PACKAGE_SOURCE
           python tests/preview_modes.py "$kit/config/vscode.json"
           if ($LASTEXITCODE) { throw 'Presentation-mode checks failed' }
           python tests/workbuddy_web.py '.host/node_modules/@tencent-ai/codebuddy-code/bin/codebuddy' "$kit/config/workbuddy-web.json"

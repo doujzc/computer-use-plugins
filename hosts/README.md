@@ -25,7 +25,7 @@
 | Kiro | CLI 执行 `kiro-cli powers install "<marketplace目录>/plugins/openjiuwen-computer-use"`。IDE 从 Powers 导入同一目录。该目录包含 Agent Plugins 清单、激活关键词和 MCP 配置。[官方文档](https://kiro.dev/docs/powers/create/) |
 | JetBrains Junie | 将标准 `mcp.json` 的服务并入用户或项目的 `.junie/mcp/mcp.json`。在 CLI 和 IDE 中分别启用。[官方文档](https://junie.jetbrains.com.cn/docs/junie-cli-mcp-configuration.html) |
 | OpenClaw | 在**目标桌面节点**安装 ZIP，将 `openclaw-node.json` 的 `nodeHost.mcp.servers` 项加入该节点的 `openclaw.json`，重新连接节点。在 Gateway 选择这台已配对节点提供的工具。节点和 Gateway 都支持 MCP Apps 时可启用其预览入口。[官方文档](https://docs.openclaw.ai/nodes/mcp-and-skills) |
-| JiuwenSwarm / WorkSwarm | 把 `jiuwenswarm.yaml` 的 `mcp.servers` 项合并到桌面端的 `config/config.yaml`，在对话中挂载该服务。视觉模型可通过 `react.enable_read_image_multimodal: true` 启用原生图像输入，Agent 用 `read_file` 读取回执中的截图。[官方文档](https://github.com/openJiuwen-ai/jiuwenswarm/blob/v0.2.8/docs/en/MCPConfiguration.md) |
+| JiuwenSwarm / WorkSwarm | 网页对话在「扩展 → 我的 → 连接器 → 创建 → 配置连接器」粘贴安装目录下 `config/workswarm.json` 的完整内容，提交后回到任务，在输入框「＋ → 扩展 → 连接器」打开 `openjiuwen-computer-use`。直接通过 Gateway 接入时，把 `jiuwenswarm.yaml` 的 `mcp.servers` 项合并到 `config/config.yaml`。视觉模型需要在该文件启用 `react.enable_read_image_multimodal: true`；Agent 通过 `read_file` 获取截图。[宿主 MCP 配置](https://github.com/openJiuwen-ai/jiuwenswarm/blob/v0.2.10/docs/en/MCPConfiguration.md) |
 | DSH | 从普通版发行页下载 `.tgz`，在 DSH 的插件管理中安装并打开新对话。开发版和普通版在同一配置中选择一个提供工具。[DSH 普通版 0.6.0](https://github.com/doujzc/dsh-computer-use-openjiuwen/releases/tag/v0.6.0) |
 
 已安装 uv 的用户可在支持 Git 市场的宿主把上表的本地 marketplace 目录替换为 `doujzc/computer-use-plugins`。Git 版本使用固定提交的启动脚本。首次获取 SDK 需要联网。

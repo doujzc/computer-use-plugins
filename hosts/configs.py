@@ -80,12 +80,14 @@ def render(directory, command, script):
         f"mcp_servers:\n  {NAME}:\n    command: {exe}\n    args: {argv}\n",
         encoding="utf-8",
     )
-    swarm_args = json.dumps(
-        [*args, "local-image-reader", "read_file"], ensure_ascii=False
+    swarm_args = [*args, "local-image-reader", "read_file"]
+    write_json(
+        directory / "workswarm.json",
+        {"mcpServers": {NAME: {"type": "stdio", **server, "args": swarm_args}}},
     )
     (directory / "jiuwenswarm.yaml").write_text(
         f"mcp:\n  servers:\n    - name: {NAME}\n      enabled: true\n      transport: stdio\n"
-        f"      command: {exe}\n      args: {swarm_args}\n",
+        f"      command: {exe}\n      args: {json.dumps(swarm_args, ensure_ascii=False)}\n",
         encoding="utf-8",
     )
     compact = json.dumps(server, separators=(",", ":"), ensure_ascii=False)

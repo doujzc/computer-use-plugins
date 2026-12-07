@@ -15,7 +15,7 @@ from pathlib import Path
 
 from configs import configure_marketplace, render
 
-EDITION = "0.1.4"
+EDITION = "0.1.5"
 
 
 def install(base):

@@ -27,6 +27,16 @@ def check():
             "mcpServers"
         ][NAME]
         standard = wrapped["mcpServers"][NAME]
+        swarm = json.loads((installed / "config/workswarm.json").read_bytes())[
+            "mcpServers"
+        ][NAME]
+        assert swarm == {
+            "type": "stdio",
+            "command": str(uv),
+            "args": [*standard["args"], "local-image-reader", "read_file"],
+        }
+        gateway = (installed / "config/jiuwenswarm.yaml").read_text(encoding="utf-8")
+        assert json.loads(gateway.split("      args: ", 1)[1]) == swarm["args"]
         assert web["command"] == standard["command"] and web["args"] == [
             *standard["args"],
             "mcp-app-view",

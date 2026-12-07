@@ -1,0 +1,34 @@
+name: WorkSwarm Web conversation
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        type: choice
+        options: [release, candidate]
+        default: release
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: windows-2025
+    timeout-minutes: 17
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.59.0 PyYAML==6.0.3 websockets==15.0.1
+      - name: Register the connector and operate a window from a new Web chat
+        shell: pwsh
+        env:
+          PACKAGE_SOURCE: ${{ inputs.package }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tmp = $env:RUNNER_TEMP
+          $kit = & ./tests/install_published_kit.ps1 -Directory $tmp -Package $env:PACKAGE_SOURCE
+          $app = & ./tests/install_desktop_host.ps1 -Name workswarm -Destination "$tmp/workswarm-application"
+          python tests/workswarm_conversation.py $app "$kit/config/jiuwenswarm.yaml" --web-config "$kit/config/workswarm.json" --windows-fixture
