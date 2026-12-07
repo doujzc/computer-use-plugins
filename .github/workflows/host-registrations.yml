@@ -1,0 +1,58 @@
+name: Windows host registration
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  register:
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [antigravity, kiro, qoder]
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v7
+        if: matrix.host == 'qoder'
+        with:
+          node-version: 24
+      - name: Install the released ZIP and register its service
+        shell: pwsh
+        env:
+          TEST_HOST: ${{ matrix.host }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tmp = $env:RUNNER_TEMP
+          $kit = Join-Path $tmp 'kit.zip'
+          Invoke-WebRequest 'https://github.com/doujzc/computer-use-plugins/releases/download/desktop-plugins-v0.1.3/openjiuwen-desktop-windows-x64-0.1.3.zip' -OutFile $kit
+          if ((Get-FileHash $kit).Hash -ne '2b46ca45dba07f9db0e5b7f75a57b1b52c090e2360b070ec82059de50bdc4d3f') { throw 'Portable release digest mismatch' }
+          $unpacked = Join-Path $tmp 'unpacked'
+          Expand-Archive $kit $unpacked
+          $install = Join-Path $tmp 'installed kit'
+          & "$unpacked/uv.exe" run --no-config --no-project --script "$unpacked/install.py" --prefix $install
+          if ($LASTEXITCODE) { throw 'Portable installation failed' }
+          if ($env:TEST_HOST -eq 'antigravity') {
+            $bin = Join-Path $tmp 'agy.exe'
+            Invoke-WebRequest 'https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.25-4542227695927296/windows-x64/cli_windows_x64.exe' -OutFile $bin
+            if ((Get-FileHash $bin -Algorithm SHA512).Hash -ne 'e1fed5a7e87a1235822a3714f898481bffa0597be98fa72bc6b1fce7e31930daf1b0d47c1d6ba949202d8853862551b3c9ab382d7c935a7af0e1d0bbc646f2e5') { throw 'Antigravity digest mismatch' }
+          } elseif ($env:TEST_HOST -eq 'kiro') {
+            $msi = Join-Path $tmp 'kiro.msi'
+            Invoke-WebRequest 'https://prod.download.cli.kiro.dev/3.8.2/kiro-cli-x86_64-pc-windows-msvc.msi' -OutFile $msi
+            if ((Get-FileHash $msi).Hash -ne 'e88412279d3f0e27252b09a5eb47cc920ab8a4806e956ced22e59b3ef8e0832e') { throw 'Kiro digest mismatch' }
+            $stage = Join-Path $tmp 'kiro-extracted'
+            $job = Start-Process msiexec.exe -ArgumentList "/a `"$msi`" /qn TARGETDIR=`"$stage`"" -PassThru -Wait
+            if ($job.ExitCode) { throw "Kiro administrative installation exit $($job.ExitCode)" }
+            $candidate = Get-ChildItem -LiteralPath $stage -Filter 'kiro-cli.exe' -Recurse -File | Select-Object -First 1
+            if (-not $candidate) { throw 'Kiro executable missing from MSI' }
+            $bin = $candidate.FullName
+          } else {
+            npm install --prefix .host --no-audit --no-fund '@qoder-ai/qodercli@1.1.107'
+            if ($LASTEXITCODE) { throw 'Qoder install failed' }
+            $bin = (Resolve-Path '.host/node_modules/@qoder-ai/qodercli/bundle/qoder-npm-dispatcher.cjs').Path
+          }
+          python tests/host_registration.py $env:TEST_HOST $bin "$install/0.1.3"
