@@ -1,11 +1,14 @@
-"""Import a published installation link using the official Cursor or TRAE Windows UI."""
+"""Import a published installation link using the editor's native confirmation UI."""
 
 import argparse
 import html
 import json
 import os
+import plistlib
 import re
+import signal
 import subprocess
+import sys
 import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -28,9 +31,12 @@ def installation_link(editor, config):
 
 
 def verify(editor, binary, config):
-    if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted" or os.name != "nt":
+    mac = sys.platform == "darwin" and editor == "cursor"
+    if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted" or not (
+        mac or os.name == "nt"
+    ):
         raise RuntimeError(
-            "The editor may write the user MCP configuration. Run on a disposable hosted Windows user."
+            "The editor may write the user's MCP configuration. Run on a disposable hosted desktop."
         )
     link, expected = installation_link(editor, config)
     with TemporaryDirectory(prefix="editor-install-") as tmp:
@@ -38,30 +44,53 @@ def verify(editor, binary, config):
         profile = root / "profile"
         workspace = root / "workspace"
         workspace.mkdir()
-        flags = [
-            str(binary),
-            f"--user-data-dir={profile}",
-            f"--extensions-dir={root / 'extensions'}",
-            "--force-renderer-accessibility",
-        ]
-        process = subprocess.Popen(
-            [*flags, "--new-window", str(workspace)],
-            cwd=workspace,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        control = desktop_ui.command(root, process.pid)
         sources = [profile / "User/mcp.json"]
         if editor == "cursor":
             sources.extend(
                 [Path.home() / ".cursor/mcp.json", workspace / ".cursor/mcp.json"]
             )
+        if mac:
+            info = plistlib.loads((binary / "Contents/Info.plist").read_bytes())
+            product = json.loads(
+                (binary / "Contents/Resources/app/product.json").read_bytes()
+            )
+            executable = binary / "Contents/MacOS" / info["CFBundleExecutable"]
+            sources.append(Path.home() / product["dataFolderName"] / "mcp.json")
+            print(
+                "Signed editor:",
+                binary.name,
+                info["CFBundleShortVersionString"],
+                product["urlProtocol"],
+                flush=True,
+            )
+        else:
+            executable = binary
+        flags = [
+            str(executable),
+            f"--user-data-dir={profile}",
+            f"--extensions-dir={root / 'extensions'}",
+            "--force-renderer-accessibility",
+        ]
+        startup_log = root / "startup.log"
+        with startup_log.open("wb") as output:
+            process = subprocess.Popen(
+                [*flags, "--new-window", str(workspace)],
+                cwd=workspace,
+                stdout=output,
+                stderr=output,
+                start_new_session=mac,
+            )
         try:
+            control = desktop_ui.command(root, process.pid)
             deadline = time.monotonic() + 115
             next_link = 0
             labels = set()
             confirmed = False
             while time.monotonic() < deadline:
+                if process.poll() is not None:
+                    raise RuntimeError(
+                        f"{editor} exited with {process.returncode}: {startup_log.read_text(errors='replace')[-1000:]}"
+                    )
                 for source in sources:
                     if source.is_file():
                         saved = json.loads(source.read_bytes())
@@ -108,9 +137,15 @@ def verify(editor, binary, config):
                     None,
                 ):
                     desktop_ui.action(control, skip)
-                if not confirmed and len(labels) > 2 and time.monotonic() >= next_link:
+                if (
+                    not confirmed
+                    and (mac or len(labels) > 2)
+                    and time.monotonic() >= next_link
+                ):
                     subprocess.run(
-                        [*flags, "--open-url", link],
+                        ["open", "-a", binary, link]
+                        if mac
+                        else [*flags, "--open-url", link],
                         check=True,
                         timeout=15,
                         cwd=workspace,
@@ -124,11 +159,14 @@ def verify(editor, binary, config):
             )
         finally:
             if process.poll() is None:
-                subprocess.run(
-                    ["taskkill", "/PID", str(process.pid), "/T", "/F"],
-                    check=False,
-                    stdout=subprocess.DEVNULL,
-                )
+                if mac:
+                    os.killpg(process.pid, signal.SIGTERM)
+                else:
+                    subprocess.run(
+                        ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                        check=False,
+                        stdout=subprocess.DEVNULL,
+                    )
                 process.wait(timeout=15)
 
 

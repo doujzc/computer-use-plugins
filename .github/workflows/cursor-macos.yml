@@ -19,7 +19,6 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - run: python -m pip install playwright==1.59.0
       - name: Import the portable configuration into the signed macOS editor
         shell: bash
         run: |
@@ -40,4 +39,4 @@ jobs:
           python "$GITHUB_WORKSPACE/packaging/build.py" dist --asset-cache assets
           unzip -q dist/openjiuwen-desktop-macos-arm64-*.zip -d kit
           kit/uv run --no-config --no-project --script kit/install.py --prefix "$RUNNER_TEMP/Desktop Plugins"
-          python "$GITHUB_WORKSPACE/tests/cursor_macos.py" "$installed" "$RUNNER_TEMP/Desktop Plugins/"*/config
+          python "$GITHUB_WORKSPACE/tests/editor_install_link.py" cursor "$installed" "$RUNNER_TEMP/Desktop Plugins/"*/config
