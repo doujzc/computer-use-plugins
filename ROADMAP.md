@@ -9,7 +9,7 @@
 | 双平台 CLI 已发现工具，Windows IDE 已导入 | Cursor | 交付包含本地 MCP 的插件，从 Cursor 安装并使用，再申请进入 Marketplace | [Cursor 插件](https://cursor.com/changelog/2-5) |
 | CLI 双平台、VS Code Windows 已验收 | GitHub Copilot | 提供 VS Code 安装链接和 Copilot CLI 安装入口，各自验证本地会话 | [VS Code](https://code.visualstudio.com/api/extension-guides/ai/mcp) · [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers) |
 | 双平台节点已验收 | OpenClaw | 让 MCP 在用户选定的桌面节点运行，验证 Gateway 发起的操作落在该节点，再通过 ClawHub 分发 | [节点 MCP](https://docs.openclaw.ai/nodes/mcp-and-skills) · [ClawHub](https://docs.openclaw.ai/clawhub/publishing) |
-| CLI 双平台、VS Code 侧栏 Windows 已验收 | Cline | 复用首个可分发的 MCP 安装包，在 Cline 内验收安装后提交官方市场 | [市场收录申请](https://github.com/cline/mcp-marketplace) |
+| CLI 与 VS Code 侧栏双平台已验收 | Cline | 复用首个可分发的 MCP 安装包，在 Cline 内验收安装后提交官方市场 | [市场收录申请](https://github.com/cline/mcp-marketplace) |
 | CLI 双平台已验收 | Claude Code | 从插件市场安装，在新开的本地会话中使用 MCP | [Claude Code 插件](https://claude.com/resources/articles/claude-code-plugins) |
 | app-server 双平台已验收 | Codex | 发布标明 openJiuwen 来源的插件，在本地会话确认调用了该插件提供的工具 | [Codex 插件](https://developers.openai.com/plugins) |
 | 扩展已打包，Windows 桌面待登录 | Claude Desktop / Cowork | 给桌面对话提供可直接安装的 `.mcpb`，单独验证 Cowork 通过桌面应用调用本地工具的安装路径 | [桌面扩展](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop) · [Cowork](https://support.claude.com/en/articles/15520349-use-claude-cowork-on-web-desktop-and-mobile) |

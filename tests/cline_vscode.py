@@ -1,4 +1,4 @@
-"""Use a released Cline VSIX, its own provider settings, and its real chat sidebar on Windows."""
+"""Use a released Cline VSIX, its own provider settings, and its real chat sidebar."""
 
 import argparse
 import asyncio
@@ -10,8 +10,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from host_image_files import NativeReader
+from macos_window import check as macos_window
 from model_endpoint import Model
 from playwright.async_api import async_playwright
+from vscode_window import cli_script, stop_editor
 from windows_window import check as windows_window
 
 
@@ -50,8 +52,8 @@ async def configure(frame, model):
     await prompt.press("Enter")
 
 
-async def verify(binary, vsix, config):
-    with TemporaryDirectory(prefix="cline-vscode-") as tmp:
+async def verify(binary, vsix, config, mac_fixture):
+    with TemporaryDirectory(prefix="cline-vscode-", ignore_cleanup_errors=True) as tmp:
         root = Path(tmp)
         workspace = root / "workspace"
         workspace.mkdir()
@@ -86,12 +88,7 @@ async def verify(binary, vsix, config):
             CLINE_DATA_DIR=str(root / "cline"),
             VSCODE_DISABLE_CRASH_REPORTER="1",
         )
-        paths = [
-            p
-            for pattern in ("resources/app/out/cli.js", "*/resources/app/out/cli.js")
-            for p in binary.parent.glob(pattern)
-        ]
-        (cli,) = paths
+        cli = cli_script(binary)
         installer = await asyncio.create_subprocess_exec(
             str(binary),
             str(cli),
@@ -112,6 +109,7 @@ async def verify(binary, vsix, config):
             "--remote-debugging-address=127.0.0.1",
             "--remote-debugging-port=0",
             "--disable-workspace-trust",
+            "--use-inmemory-secretstorage",
             "--disable-updates",
             "--skip-welcome",
             "--skip-release-notes",
@@ -120,6 +118,7 @@ async def verify(binary, vsix, config):
             str(workspace),
             env=env,
             cwd=workspace,
+            start_new_session=os.name != "nt",
             stdout=asyncio.subprocess.DEVNULL,
             stderr=asyncio.subprocess.DEVNULL,
         )
@@ -135,7 +134,11 @@ async def verify(binary, vsix, config):
             async with async_playwright() as automation:
                 local = "http://127.0.0.1:" + port.read_text().splitlines()[0]
                 browser = await automation.chromium.connect_over_cdp(local)
-                page = browser.contexts[0].pages[0]
+                context = browser.contexts[0]
+                async with asyncio.timeout(45):
+                    while not context.pages:
+                        await asyncio.sleep(0.2)
+                page = context.pages[0]
                 frame = await sidebar(page)
                 try:
                     await configure(frame, model)
@@ -160,9 +163,11 @@ async def verify(binary, vsix, config):
                         assert "directory True" in first, first
                         second, _ = await model.execute("print('retained',value)")
                         assert "retained 42" in second, second
-                        await windows_window(
-                            lambda: nullcontext(NativeReader(model, "read_files"))
-                        )
+                        reader = NativeReader(model, "read_files")
+                        if mac_fixture:
+                            await macos_window(mac_fixture, lambda: nullcontext(reader))
+                        else:
+                            await windows_window(lambda: nullcontext(reader))
                         model.finish(verified=True)
                         print(
                             f"PASS real Cline VS Code conversation and {model.count} installed tool calls"
@@ -179,17 +184,7 @@ async def verify(binary, vsix, config):
                     raise
         finally:
             model.finish()
-            if process.returncode is None:
-                stop = await asyncio.create_subprocess_exec(
-                    "taskkill",
-                    "/PID",
-                    str(process.pid),
-                    "/T",
-                    "/F",
-                    stdout=asyncio.subprocess.DEVNULL,
-                )
-                await stop.wait()
-                await process.wait()
+            await stop_editor(process)
             model.close()
 
 
@@ -198,7 +193,17 @@ if __name__ == "__main__":
     parser.add_argument("binary", type=Path)
     parser.add_argument("vsix", type=Path)
     parser.add_argument("config", type=Path)
+    parser.add_argument("--macos-fixture", type=Path)
     args = parser.parse_args()
+    if os.name != "nt" and not args.macos_fixture:
+        parser.error(
+            "--macos-fixture must identify the disposable test window on macOS"
+        )
     asyncio.run(
-        verify(args.binary.resolve(), args.vsix.resolve(), args.config.resolve())
+        verify(
+            args.binary.resolve(),
+            args.vsix.resolve(),
+            args.config.resolve(),
+            args.macos_fixture,
+        )
     )
