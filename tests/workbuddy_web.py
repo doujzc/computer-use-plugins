@@ -28,26 +28,39 @@ FLOATING = """() => Array.from(document.querySelectorAll('iframe')).flatMap(fram
 
 
 async def open_pip(page):
-    async with asyncio.timeout(38):
-        while True:
-            for frame in reversed(page.frames):
-                if frame.is_detached():
-                    continue
-                button = frame.get_by_role("button", name="放大预览")
-                try:
-                    if not await button.is_visible():
+    try:
+        async with asyncio.timeout(38):
+            while True:
+                for frame in reversed(page.frames):
+                    if frame.is_detached():
                         continue
-                    pixels = await frame.locator("canvas").evaluate(
-                        "el => [el.width, el.height]"
+                    button = frame.get_by_role("button", name="放大预览")
+                    try:
+                        if not await button.is_visible():
+                            continue
+                        pixels = await frame.locator("canvas").evaluate(
+                            "el => [el.width, el.height]"
+                        )
+                        if min(pixels) > 100:
+                            await button.focus(timeout=1800)
+                            await button.press("Enter", timeout=1800)
+                            return pixels
+                    except Error:
+                        if not frame.is_detached():
+                            raise
+                await asyncio.sleep(0.2)
+    except TimeoutError:
+        snapshots = []
+        for frame in page.frames:
+            if not frame.is_detached():
+                snapshots.append(
+                    await frame.evaluate(
+                        "({events:window.previewEvidence, frames:document.querySelectorAll('iframe').length})"
                     )
-                    if min(pixels) > 100:
-                        await button.focus(timeout=1800)
-                        await button.press("Enter", timeout=1800)
-                        return pixels
-                except Error:
-                    if not frame.is_detached():
-                        raise
-            await asyncio.sleep(0.2)
+                )
+        raise RuntimeError(
+            f"The host did not display a window frame: {snapshots}"
+        ) from None
 
 
 class Viewer:
@@ -143,6 +156,20 @@ async def verify(binary, config, fixture):
                     page = await browser.new_page(
                         viewport={"width": 1280, "height": 780}
                     )
+                    await page.context.add_init_script("""window.previewEvidence = {};
+                      addEventListener('message', ({data}) => {
+                        if(data?.jsonrpc !== '2.0') return;
+                        if(data.method === 'ui/notifications/tool-result') {
+                          window.previewEvidence.toolResult = data.params?.content?.map(x=>x.type) ?? [];
+                        }
+                        if(data.method === 'resources/read') {
+                          window.previewEvidence.read = data.params.uri.split('?')[0];
+                        }
+                        const item = data.result?.contents?.[0];
+                        if(item?.mimeType === 'application/json' && item.text) {
+                          try { const x=JSON.parse(item.text); if('available' in x) window.previewEvidence.frame=[x.available,x.generation,x.sequence]; } catch {}
+                        }
+                      });""")
                     await page.goto(match[0])
                     composer = page.get_by_role(
                         "textbox",
