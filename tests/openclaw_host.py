@@ -90,6 +90,7 @@ async def check(binary, config, windows, fixture):
         token = uuid4().hex
         port = free_port()
         model = Model()
+        session = None
         gateway_env = profile(
             base / "gateway",
             {
@@ -289,6 +290,37 @@ async def check(binary, config, windows, fixture):
                 "PASS: two paired OpenClaw nodes routed to their own SDK and reset independently."
             )
         except Exception:
+            if session:
+                print(
+                    "Last model request:",
+                    model.last_shape,
+                    "tool result parts:",
+                    model.last_parts,
+                    flush=True,
+                )
+                history = await rpc(
+                    "chat.history", {"sessionKey": session, "limit": 12}
+                )
+                for message in history.get("messages", []):
+                    facts = {
+                        key: message.get(key)
+                        for key in (
+                            "role",
+                            "stopReason",
+                            "errorMessage",
+                            "toolName",
+                            "toolCallId",
+                        )
+                        if message.get(key)
+                    }
+                    parts = message.get("content", [])
+                    if isinstance(parts, list):
+                        facts["parts"] = [
+                            (p.get("type"), p.get("name"), str(p.get("text", ""))[:250])
+                            for p in parts
+                            if isinstance(p, dict)
+                        ]
+                    print("Fixture history:", facts, flush=True)
             for log in base.glob("*.log"):
                 print(
                     log.name,

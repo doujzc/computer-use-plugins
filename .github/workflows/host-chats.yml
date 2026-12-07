@@ -14,9 +14,9 @@ on:
         options: [all, codex, claude, copilot, opencode, kimi, qwen]
         default: all
   push:
-    paths: ['plugins/**', 'tests/*host.py', 'tests/model_endpoint.py', 'tests/*window.py', '.github/workflows/host-chats.yml']
+    paths: ['plugins/**', 'tests/chat_host.py', 'tests/ci_host.py', 'tests/codex_host.py', 'tests/model_endpoint.py', 'tests/macos_window.py', 'tests/windows_window.py', '.github/workflows/host-chats.yml']
   pull_request:
-    paths: ['plugins/**', 'tests/*host.py', 'tests/model_endpoint.py', 'tests/*window.py', '.github/workflows/host-chats.yml']
+    paths: ['plugins/**', 'tests/chat_host.py', 'tests/ci_host.py', 'tests/codex_host.py', 'tests/model_endpoint.py', 'tests/macos_window.py', 'tests/windows_window.py', '.github/workflows/host-chats.yml']
 
 concurrency:
   group: host-chats-${{ github.ref }}-${{ inputs.runner || 'both' }}-${{ inputs.host || 'all' }}
