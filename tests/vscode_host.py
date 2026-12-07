@@ -71,15 +71,22 @@ async def verify(code, config, fixture, windows):
             "name": "openjiuwen-computer-use",
             "env": {**server.get("env", {}), "OPENJIUWEN_ACCEPTANCE_ID": marker},
         }
+        launch_env = dict(os.environ)
+        if os.name == "nt" and Path(code).suffix.lower() == ".exe":
+            # The vendor code.cmd uses Electron as Node for its CLI.
+            launch_env["ELECTRON_RUN_AS_NODE"] = "1"
+            program = [code, str(Path(code).parent / "resources/app/out/cli.js")]
+        else:
+            program = [code]
         base = [
-            code,
+            *program,
             "--user-data-dir",
             str(work / "data"),
             "--extensions-dir",
             str(work / "extensions"),
         ]
         install = await asyncio.create_subprocess_exec(
-            *base, "--add-mcp", json.dumps(server)
+            *base, "--add-mcp", json.dumps(server), env=launch_env
         )
         if await install.wait():
             raise RuntimeError("VS Code refused --add-mcp")
@@ -95,7 +102,7 @@ async def verify(code, config, fixture, windows):
                 f"--extensionDevelopmentPath={extension}",
                 f"--extensionTestsPath={extension / 'run.cjs'}",
                 str(project),
-                env=dict(os.environ, OPENJIUWEN_ACCEPTANCE_DIRECTORY=directory),
+                env=dict(launch_env, OPENJIUWEN_ACCEPTANCE_DIRECTORY=directory),
                 stdout=log,
                 stderr=log,
             )
@@ -108,6 +115,15 @@ async def verify(code, config, fixture, windows):
                 result, _ = await client.execute("print('retained',probe)")
                 assert "retained 42" in result, result
                 if fixture:
+                    permissions, _ = await client.execute(
+                        "import ctypes\n"
+                        "cg = ctypes.CDLL('/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics')\n"
+                        "ax = ctypes.CDLL('/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices')\n"
+                        "cg.CGPreflightScreenCaptureAccess.restype = ctypes.c_bool\n"
+                        "ax.AXIsProcessTrusted.restype = ctypes.c_bool\n"
+                        "print('Host SDK permissions: accessibility', ax.AXIsProcessTrusted(), 'screen recording', cg.CGPreflightScreenCaptureAccess())"
+                    )
+                    print(permissions, flush=True)
                     await macos_window(fixture, lambda: nullcontext(client))
                 if windows:
                     await windows_window(lambda: nullcontext(client))

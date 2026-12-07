@@ -20,7 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-26, windows-2025]
-        host: [codex, claude, copilot, opencode, kimi]
+        host: [codex, claude, copilot, opencode, kimi, qwen]
         include:
           - host: codex
             package: '@openai/codex@0.174.0'
@@ -30,6 +30,8 @@ jobs:
             package: '@github/copilot@1.0.121'
           - host: opencode
             package: 'opencode-ai@1.19.6'
+          - host: qwen
+            package: '@qwen-code/qwen-code@0.29.5'
           - host: kimi
             package: '@moonshot-ai/kimi-code@2.9.1'
     runs-on: ${{ matrix.os }}

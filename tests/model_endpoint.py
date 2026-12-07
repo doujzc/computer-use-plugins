@@ -7,6 +7,7 @@ Only messages associated with this test's tool-call IDs are retained.
 import asyncio
 import json
 import queue
+import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from uuid import uuid4
@@ -80,9 +81,12 @@ class Model:
                 if "count_tokens" in self.path:
                     return self.reply({"input_tokens": 1000})
                 anthropic = "/messages" in self.path
-                names = [
-                    t.get("function", t).get("name", "") for t in body.get("tools", [])
-                ]
+                definitions = {
+                    f["name"]: f
+                    for t in body.get("tools", [])
+                    if (f := t.get("function", t)).get("name")
+                }
+                names = list(definitions)
                 desktop = [
                     n
                     for n in names
@@ -90,6 +94,30 @@ class Model:
                 ]
                 if not desktop:
                     desktop = [n for n in names if n == "computer_use"]
+                # Some hosts advertise only a dispatcher on the wire and list the
+                # installed MCP tool names in the model context they send with it.
+                discovered_name = None
+                lookup = "openjiuwen computer_use"
+                if not desktop and "tool_call" in names:
+                    references = re.findall(
+                        r"mcp[\w.-]*openjiuwen[\w.-]*?computer_use(?![\w.-])",
+                        str(body.get("messages", [])),
+                        re.IGNORECASE,
+                    )
+                    if references:
+                        discovered_name = references[-1]
+                        lookup = "select:" + discovered_name
+                        if any(
+                            m.get("role") == "assistant"
+                            and any(
+                                c.get("function", {}).get("name") == "tool_search"
+                                and lookup
+                                in str(c.get("function", {}).get("arguments"))
+                                for c in m.get("tool_calls") or []
+                            )
+                            for m in body.get("messages", [])
+                        ):
+                            desktop = ["tool_call"]
                 token = None
                 if desktop:
                     model.last_tools = desktop
@@ -176,6 +204,15 @@ class Model:
                     if token
                     else {}
                 )
+                if token and discovered_name:
+                    schema = definitions["tool_call"]["parameters"]["properties"]
+                    key = "arguments" if "arguments" in schema else "args"
+                    value = (
+                        json.dumps(args)
+                        if schema[key].get("type") == "string"
+                        else args
+                    )
+                    args = {"name": discovered_name, key: value}
                 identifier = "call_" + uuid4().hex[:14]
                 if token:
                     model.waiting = identifier
@@ -185,12 +222,6 @@ class Model:
                 content = "Desktop check complete."
                 name = desktop[0] if desktop else ""
                 if not name and model.discoveries < 4:
-                    helpers = {
-                        tool.get("function", tool).get("name"): tool.get(
-                            "function", tool
-                        )
-                        for tool in body.get("tools", [])
-                    }
                     for helper in (
                         "WaitForMcpServers",
                         "ToolSearch",
@@ -198,14 +229,14 @@ class Model:
                         "tool_search",
                         "search_tools",
                     ):
-                        if helper not in helpers:
+                        if helper not in definitions:
                             continue
-                        shape = helpers[helper].get(
-                            "input_schema", helpers[helper].get("parameters", {})
+                        shape = definitions[helper].get(
+                            "input_schema", definitions[helper].get("parameters", {})
                         )
                         fields = shape.get("properties", {})
                         args = {
-                            key: "openjiuwen computer_use"
+                            key: lookup
                             for key in ("query", "search", "keyword")
                             if key in fields
                         }

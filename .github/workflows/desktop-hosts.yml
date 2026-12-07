@@ -1,0 +1,70 @@
+name: Additional desktop hosts
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        type: choice
+        options: [windows-2025, macos-26]
+        default: windows-2025
+      host:
+        type: choice
+        options: [all, vscode, junie, hermes]
+        default: all
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        host: ${{ fromJSON(inputs.host == 'all' && '["vscode","junie","hermes"]' || format('["{0}"]', inputs.host)) }}
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install Hermes and its MCP extra
+        if: matrix.host == 'hermes'
+        run: python -m pip install "hermes-agent[mcp] @ https://github.com/NousResearch/hermes-agent/archive/a6d60eda2aa6d0bf59189a79647ca8e35600a141.tar.gz"
+      - name: Exercise the installed host with the platform's portable kit
+        shell: pwsh
+        env:
+          TEST_HOST: ${{ matrix.host }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dest = Join-Path $env:RUNNER_TEMP 'agent-client'
+          if ($env:TEST_HOST -eq 'hermes') {
+            $binary = (Get-Command hermes).Source
+          } elseif ($env:TEST_HOST -eq 'junie') {
+            $platform = if ($IsWindows) { 'windows-amd64' } else { 'macos-aarch64' }
+            $hash = if ($IsWindows) { '011ae3668bdf8cb6af9073ea472c38242c27572efc71e5b6551438197862cc26' } else { '19018a64352ece5647e7c44a96f6c9560e4da26a381dcf9bfe254bbe8113ce8b' }
+            $archive = Join-Path $env:RUNNER_TEMP 'junie.zip'
+            Invoke-WebRequest -Uri "https://github.com/JetBrains/junie/releases/download/4231.3/junie-release-4231.3-$platform.zip" -OutFile $archive
+            if ((Get-FileHash $archive).Hash -ne $hash) { throw 'Junie release checksum differs from its published digest' }
+            if ($IsWindows) {
+              Expand-Archive -Path $archive -DestinationPath $dest
+              $binary = Join-Path $dest 'junie/junie.exe'
+            } else {
+              /usr/bin/ditto -x -k $archive $dest
+              $binary = Join-Path $dest 'Applications/junie.app/Contents/MacOS/junie'
+            }
+          } else {
+            $platform = if ($IsWindows) { 'win32-x64-archive' } else { 'darwin-arm64' }
+            $archive = Join-Path $env:RUNNER_TEMP 'vscode.zip'
+            Invoke-WebRequest -Uri "https://update.code.visualstudio.com/1.148.0/$platform/stable" -OutFile $archive
+            if ($IsWindows) {
+              Expand-Archive -Path $archive -DestinationPath $dest
+              $binary = Join-Path $dest 'Code.exe'
+            } else {
+              /usr/bin/ditto -x -k $archive $dest
+              $binary = Join-Path $dest 'Visual Studio Code.app/Contents/Resources/app/bin/code'
+            }
+          }
+          python tests/ci_host.py $env:TEST_HOST --binary $binary

@@ -72,6 +72,10 @@ async def verify(host, binary, market, fixture, windows):
                 args = [
                     "--model",
                     "claude-sonnet-4.6",
+                    "--log-dir",
+                    str(profile / "acceptance-logs"),
+                    "--log-level",
+                    "debug",
                     "--trust-folder",
                     "--no-auto-update",
                     "--no-ask-user",
@@ -141,6 +145,52 @@ startup_wait_ms = 60000
                     "-p",
                     PROMPT,
                 ]
+            elif host == "hermes":
+                env.update(
+                    HERMES_HOME=str(profile),
+                    OPENAI_API_KEY="local-fixture",
+                    OPENAI_BASE_URL=model.url + "/v1",
+                )
+                snippet = Path(market).parent / "config" / "hermes.yaml"
+                (profile / "config.yaml").write_bytes(
+                    snippet.read_bytes() + b"\nagent:\n  image_input_mode: native\n"
+                )
+                commands = []
+                args = [
+                    "chat",
+                    "--quiet",
+                    "--provider",
+                    "custom",
+                    "--model",
+                    "gpt-4o",
+                    "--base-url",
+                    model.url + "/v1",
+                    "--api-key",
+                    "local-fixture",
+                    "-q",
+                    PROMPT,
+                ]
+            elif host == "junie":
+                env.update(JUNIE_HOME=str(profile))
+                project = profile
+                (project / "models").mkdir(parents=True)
+                (project / "mcp").mkdir()
+                (project / "mcp" / "mcp.json").write_bytes(
+                    (Path(market).parent / "config" / "mcp.json").read_bytes()
+                )
+                (project / "models" / "fixture.json").write_text(
+                    json.dumps(
+                        {
+                            "apiType": "OpenAICompletion",
+                            "baseUrl": model.url + "/v1/chat/completions",
+                            "id": "gpt-4o",
+                            "apiKey": "local-fixture",
+                            "maxContextLength": 120000,
+                        }
+                    )
+                )
+                commands = []
+                args = ["--project", str(work), "--model", "fixture", "--task", PROMPT]
             elif host == "cline":
                 config = profile / "mcp.json"
                 env.update(CLINE_MCP_SETTINGS_PATH=str(config))
@@ -308,6 +358,25 @@ startup_wait_ms = 60000
                     print(
                         "Host evidence:", model.last_shape, model.last_parts, flush=True
                     )
+                    if host == "copilot":
+                        for path in (profile / "acceptance-logs").rglob("*.log"):
+                            lines.extend(
+                                line[:500]
+                                for line in path.read_text(
+                                    errors="replace"
+                                ).splitlines()
+                                if NAME in line
+                                and any(
+                                    key in line.lower()
+                                    for key in (
+                                        "spawn",
+                                        "failed",
+                                        "error",
+                                        "stderr",
+                                        "command",
+                                    )
+                                )
+                            )
                     relevant = [
                         line
                         for line in lines
@@ -333,7 +402,17 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "host",
-        choices=["claude", "copilot", "opencode", "qwen", "kimi", "workbuddy", "cline"],
+        choices=[
+            "claude",
+            "copilot",
+            "opencode",
+            "qwen",
+            "kimi",
+            "workbuddy",
+            "cline",
+            "hermes",
+            "junie",
+        ],
     )
     parser.add_argument("binary")
     parser.add_argument("marketplace")
