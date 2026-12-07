@@ -10,6 +10,8 @@ jobs:
         host: [antigravity, kiro, qoder]
     runs-on: windows-2025
     timeout-minutes: 12
+    env:
+      PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@v7
         with:
