@@ -6,7 +6,7 @@ import json
 import os
 import socket
 import tempfile
-from contextlib import nullcontext
+from contextlib import AsyncExitStack, nullcontext
 from pathlib import Path
 from uuid import uuid4
 
@@ -69,12 +69,18 @@ class NodeTools:
     def __init__(self, call, node):
         self.call = call
         self.node = node["nodeId"]
-        self.routes = {
-            desc["mcp"]["tool"]: desc["mcp"]
+        descriptors = {
+            desc["mcp"]["tool"]: desc
             for desc in node.get("nodePluginTools", [])
             if desc.get("mcp", {}).get("server") == "openjiuwen-computer-use"
         }
-        assert {"computer_use", "computer_use_reset"} <= self.routes.keys(), self.routes
+        assert {"computer_use", "computer_use_reset"} <= descriptors.keys(), list(
+            descriptors
+        )
+        self.routes = {name: desc["mcp"] for name, desc in descriptors.items()}
+        self.preview_advertised = "ui://computer-use/preview.html" in json.dumps(
+            descriptors["computer_use"]
+        )
 
     async def invoke(self, tool, args):
         result = await self.call(
@@ -107,7 +113,7 @@ class NodeTools:
         return text, content
 
 
-async def check(binary, config, windows, fixture, release_previous=False):
+async def check(binary, config, windows, fixture, release_previous=False, web=False):
     command = (
         ["node", str(binary)] if binary.suffix in (".js", ".mjs") else [str(binary)]
     )
@@ -120,6 +126,8 @@ async def check(binary, config, windows, fixture, release_previous=False):
         port = free_port()
         model = NodeConversation()
         session = None
+        browser = AsyncExitStack()
+        page = None
         gateway_env = profile(
             base / "gateway",
             {
@@ -271,17 +279,34 @@ async def check(binary, config, windows, fixture, release_previous=False):
                     "import os\nnode_marker = os.environ['OPENJIUWEN_TEST_NODE']\nprint('desktop', node_marker, isinstance(computer.list_apps(), list))"
                 )
                 assert f"desktop {label} True" in result, result
-            session = "agent:main:desktop-" + uuid4().hex
-            started = await rpc(
-                "agent",
-                {
-                    "sessionKey": session,
-                    "message": "Use openJiuwen Computer Use on desktop-b to operate the verification window.",
-                    "deliver": False,
-                    "idempotencyKey": str(uuid4()),
-                },
-            )
-            assert started.get("runId"), started
+            message = "Use openJiuwen Computer Use on desktop-b to operate the verification window."
+            if web:
+                from openclaw_web import SESSION, conversation
+
+                session = SESSION
+                await rpc(
+                    "sessions.create",
+                    {
+                        "key": session,
+                        "agentId": "main",
+                        "label": "Desktop verification",
+                    },
+                )
+                page = await browser.enter_async_context(
+                    conversation(command, gateway_env, base, port, message)
+                )
+            else:
+                session = "agent:main:desktop-" + uuid4().hex
+                started = await rpc(
+                    "agent",
+                    {
+                        "sessionKey": session,
+                        "message": message,
+                        "deliver": False,
+                        "idempotencyKey": str(uuid4()),
+                    },
+                )
+                assert started.get("runId"), started
             answer, _ = await model.execute(
                 "import os\nmarker=42\nprint('on',os.environ['OPENJIUWEN_TEST_NODE'],isinstance(computer.list_apps(),list))"
             )
@@ -293,10 +318,21 @@ async def check(binary, config, windows, fixture, release_previous=False):
             if fixture:
                 await macos_window(fixture, lambda: nullcontext(model))
             model.finish(verified=True)
-            terminal = await rpc(
-                "agent.wait", {"runId": started["runId"], "timeoutMs": 40000}
-            )
-            assert terminal.get("status") == "ok", terminal
+            if page:
+                await page.get_by_text(
+                    "Desktop check complete.", exact=True
+                ).last.wait_for(timeout=40_000)
+                print(
+                    "PASS final reply visible in the Control UI after sending from the chat composer. "
+                    f"Preview URI in target node descriptor: {clients[1].preview_advertised}. "
+                    f"Visible iframes after completion: {await page.locator('iframe:visible').count()}.",
+                    flush=True,
+                )
+            else:
+                terminal = await rpc(
+                    "agent.wait", {"runId": started["runId"], "timeoutMs": 40000}
+                )
+                assert terminal.get("status") == "ok", terminal
             history = await rpc("chat.history", {"sessionKey": session, "limit": 12})
             assert "Desktop check complete." in json.dumps(history), (
                 "Final reply missing from OpenClaw history"
@@ -373,15 +409,18 @@ async def check(binary, config, windows, fixture, release_previous=False):
                 )
             raise
         finally:
-            model.close()
-            for child in reversed(children):
-                if child.returncode is None:
-                    child.terminate()
-                    try:
-                        await asyncio.wait_for(child.wait(), 6)
-                    except TimeoutError:
-                        child.kill()
-                        await child.wait()
+            try:
+                await browser.aclose()
+            finally:
+                model.close()
+                for child in reversed(children):
+                    if child.returncode is None:
+                        child.terminate()
+                        try:
+                            await asyncio.wait_for(child.wait(), 6)
+                        except TimeoutError:
+                            child.kill()
+                            await child.wait()
 
 
 if __name__ == "__main__":
@@ -390,6 +429,11 @@ if __name__ == "__main__":
     p.add_argument("config", type=Path)
     p.add_argument("--macos-fixture", type=Path)
     p.add_argument("--windows-fixture", action="store_true")
+    p.add_argument(
+        "--web",
+        action="store_true",
+        help="Send the task from a fresh Control UI browser.",
+    )
     p.add_argument(
         "--release-previous-session",
         action="store_true",
@@ -403,5 +447,6 @@ if __name__ == "__main__":
             args.windows_fixture,
             args.macos_fixture,
             args.release_previous_session,
+            args.web,
         )
     )

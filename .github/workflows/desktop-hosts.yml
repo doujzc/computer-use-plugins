@@ -169,3 +169,13 @@ jobs:
             }
           }
           python tests/ci_host.py $env:TEST_HOST --binary $binary
+      - name: Send a task from the OpenClaw Control UI using the released kit
+        if: matrix.host == 'openclaw' && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -m pip install playwright==1.59.0
+          if ($LASTEXITCODE) { throw 'Browser client installation failed' }
+          $kit = & ./tests/install_published_kit.ps1 -Directory $env:RUNNER_TEMP
+          $binary = (Resolve-Path '.host/node_modules/openclaw/openclaw.mjs').Path
+          python tests/openclaw_host.py $binary "$kit/config/openclaw-node.json" --web --windows-fixture
