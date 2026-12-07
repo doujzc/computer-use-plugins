@@ -5,13 +5,13 @@ param(
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force -Path $Destination | Out-Null
 if ($Name -eq 'workswarm') {
-    $base = 'https://github.com/openJiuwen-ai/jiuwenswarm/releases/download/v0.2.8/WorkSwarm-0.2.8'
+    $base = 'https://github.com/openJiuwen-ai/jiuwenswarm/releases/download/v0.2.10/WorkSwarm-0.2.10'
     if ($IsWindows) {
         $url = "$base-windows.exe"
-        $digest = '35a4fe1becfab128c92d35359171fe6ccd9d6712aa3c92ef0e66580e5adb1c6d'
+        $digest = '92ff7845f9f0c2ec9da900ddf8521f48c524f41e8046f6d5a7adf852d423cb52'
     } else {
         $url = "$base-macos.dmg"
-        $digest = '26d3f6c2893d5c14efd2f4ab123ebf1d87a0ee7b7096ff27be7955b7b7c59a08'
+        $digest = '040a38d5e50fe7b2350a96eb7bbd1e0614695ec68bd81b4985e53a7396794d87'
     }
 } else {
     $base = 'https://download.codebuddy.cn/workbuddy/saas'
@@ -24,10 +24,14 @@ if ($Name -eq 'workswarm') {
     }
 }
 $archive = Join-Path $env:RUNNER_TEMP ([IO.Path]::GetFileName($url))
-Invoke-WebRequest -Uri $url -OutFile $archive
+Write-Host "Downloading $([IO.Path]::GetFileName($url))"
+Invoke-WebRequest -Uri $url -OutFile $archive -TimeoutSec 240
 if ((Get-FileHash $archive).Hash -ne $digest) { throw "$Name release digest mismatch" }
+Write-Host "Verified the $Name release"
 if ($IsWindows) {
-    $p = Start-Process -FilePath $archive -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /MERGETASKS=!runcode,!desktopicon /DIR=`"$Destination`"" -Wait -PassThru
+    $p = Start-Process -FilePath $archive -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /MERGETASKS=!runcode,!desktopicon /DIR=`"$Destination`"" -PassThru
+    # Inno can start the desktop app before returning. That GUI lives beyond installation.
+    if (-not $p.WaitForExit(240000)) { throw "$Name installer is still running after four minutes" }
     if ($p.ExitCode -ne 0) { throw "$Name installer exit $($p.ExitCode)" }
     $binaryName = if ($Name -eq 'workswarm') { 'workswarm.exe' } else { 'codebuddy-lite-wb.mjs' }
 } elseif ($Name -eq 'workswarm') {
@@ -42,4 +46,5 @@ if ($IsWindows) {
 $binaries = @(Get-ChildItem -Path $Destination -Recurse -File -Filter $binaryName |
     Where-Object { $_.FullName -match '[/\\](backend|cli[/\\]dist)[/\\]' })
 if ($binaries.Count -ne 1) { throw "Expected one bundled $binaryName, found $($binaries.Count)" }
+Write-Host "Using $($binaries[0].FullName)"
 $binaries[0].FullName
