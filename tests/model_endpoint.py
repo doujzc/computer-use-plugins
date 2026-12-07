@@ -40,11 +40,30 @@ OPENCODE_TOOL = 'tools["openjiuwen-computer-use"].computer_use'
 OPENCODE_SEARCH = 'return (await search({namespace:"openjiuwen-computer-use"})).items.map(x => x.path)'
 
 
+def replayed_call_id(messages, pending):
+    """A provider can re-key the assistant call and its result together on replay."""
+    last = next((m for m in reversed(messages) if m.get("role") == "assistant"), {})
+    candidates = []
+    for call in last.get("tool_calls") or []:
+        func = call.get("function", {})
+        args = func.get("arguments")
+        if isinstance(args, str):
+            try:
+                args = json.loads(args)
+            except ValueError:
+                continue
+        if (func.get("name"), args) == pending and call.get("id"):
+            candidates.append(call["id"])
+    return candidates[0] if len(candidates) == 1 else None
+
+
 class Model:
     def __init__(self, *, single_desktop_mcp=False):
         self.steps = queue.Queue()
         self.results = queue.Queue()
         self.waiting = None
+        self.waiting_call = None
+        self.received_ids = set()
         self.last_tools = []
         self.last_shape = []
         self.last_parts = []
@@ -177,9 +196,16 @@ class Model:
                             [b.get("type") for b in m["content"] if isinstance(b, dict)]
                             if isinstance(m.get("content"), list)
                             else type(m.get("content")).__name__,
+                            m.get("tool_call_id")
+                            or [c.get("id") for c in m.get("tool_calls") or []],
                         )
                         for m in messages[-3:]
                     ]
+                    replay_id = (
+                        replayed_call_id(messages, model.waiting_call)
+                        if model.waiting
+                        else None
+                    )
                     for pos in range(len(messages) - 1, -1, -1):
                         message = messages[pos]
                         extra_images = [
@@ -192,11 +218,14 @@ class Model:
                         if (
                             model.waiting
                             and message.get("role") == "tool"
-                            and message.get("tool_call_id") == model.waiting
+                            and (result_id := message.get("tool_call_id"))
+                            and result_id in (model.waiting, replay_id)
+                            and result_id not in model.received_ids
                         ):
                             model.results.put(
                                 blocks(message.get("content")) + extra_images
                             )
+                            model.received_ids.add(result_id)
                             model.waiting = None
                             break
                         content = message.get("content")
@@ -285,6 +314,8 @@ class Model:
                             content = match[1]
                             break
                 name = token["tool"] if native else (desktop[0] if desktop else "")
+                if token:
+                    model.waiting_call = name, args
                 if native and name not in definitions:
                     raise ValueError(
                         f"Host did not advertise {name}. Available: {names}"
