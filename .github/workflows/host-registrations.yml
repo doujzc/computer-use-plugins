@@ -1,5 +1,11 @@
 name: Windows host registration
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      host:
+        type: choice
+        options: [all, antigravity, kiro, qoder]
+        default: all
 permissions:
   contents: read
 jobs:
@@ -7,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        host: [antigravity, kiro, qoder]
+        host: ${{ fromJSON(inputs.host == 'all' && '["antigravity","kiro","qoder"]' || format('["{0}"]', inputs.host)) }}
     runs-on: windows-2025
     timeout-minutes: 12
     env:
@@ -51,3 +57,8 @@ jobs:
             $bin = (Resolve-Path '.host/node_modules/@qoder-ai/qodercli/bundle/qoder-npm-dispatcher.cjs').Path
           }
           python tests/host_registration.py $env:TEST_HOST $bin $kit
+          if ($LASTEXITCODE) { throw 'Host did not register the release' }
+          if ($env:TEST_HOST -eq 'antigravity') {
+            python tests/antigravity_chat.py $bin $kit
+            if ($LASTEXITCODE) { throw 'Antigravity model turn failed' }
+          }
