@@ -9,7 +9,7 @@ on:
         default: windows-2025
       host:
         type: choice
-        options: [all, vscode, junie, hermes, openclaw, dsh, cline, cursor, workbuddy, workswarm]
+        options: [all, vscode, junie, hermes, openclaw, dsh, cline, cursor, workbuddy, workswarm, opencode-desktop]
         default: all
 
 permissions:
@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        host: ${{ fromJSON(inputs.host == 'all' && '["vscode","junie","hermes","openclaw","dsh","cline","cursor","workbuddy","workswarm"]' || format('["{0}"]', inputs.host)) }}
+        host: ${{ fromJSON(inputs.host == 'all' && '["vscode","junie","hermes","openclaw","dsh","cline","cursor","workbuddy","workswarm","opencode-desktop"]' || format('["{0}"]', inputs.host)) }}
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 20
     env:
@@ -84,6 +84,24 @@ jobs:
           $dest = Join-Path $env:RUNNER_TEMP 'agent-client'
           if ($env:TEST_HOST -in 'workswarm', 'workbuddy') {
             $binary = & ./tests/install_desktop_host.ps1 -Name $env:TEST_HOST -Destination $dest
+          } elseif ($env:TEST_HOST -eq 'opencode-desktop') {
+            $base = 'https://github.com/anomalyco/opencode/releases/download/v2.4.5/opencode-desktop'
+            if ($IsWindows) {
+              $archive = Join-Path $env:RUNNER_TEMP 'opencode-setup.exe'
+              Invoke-WebRequest "$base-win-x64.exe" -OutFile $archive
+              if ((Get-FileHash $archive).Hash -ne 'ed8be847b4338d86a4b46ae62528a59056e76e00dd49951c8a8c1cb0d6089fca') { throw 'OpenCode installer digest mismatch' }
+              $p = Start-Process $archive -ArgumentList "/S /D=$dest" -PassThru
+              if (-not $p.WaitForExit(240000) -or $p.ExitCode) { throw 'OpenCode installation failed' }
+              $binary = (Get-ChildItem -Path $dest -Recurse -Filter OpenCode.exe -File | Select-Object -First 1).FullName
+              if (-not $binary) { throw 'No OpenCode desktop executable in installation' }
+              Get-Process -Name OpenCode -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $binary } | Stop-Process
+            } else {
+              $archive = Join-Path $env:RUNNER_TEMP 'opencode.dmg'
+              Invoke-WebRequest "$base-mac-arm64.dmg" -OutFile $archive
+              if ((Get-FileHash $archive).Hash -ne '26bc952d6917311e5d6c80bd006781d0d7410c6027e54959aa70584ffe648c65') { throw 'OpenCode release digest mismatch' }
+              hdiutil attach -readonly -nobrowse -mountpoint $dest $archive
+              $binary = Join-Path $dest 'OpenCode.app/Contents/MacOS/OpenCode'
+            }
           } elseif ($env:TEST_HOST -eq 'hermes') {
             $exe = if ($IsWindows) { 'Scripts/hermes.exe' } else { 'bin/hermes' }
             $binary = (Resolve-Path (Join-Path '.host/hermes/.venv' $exe)).Path

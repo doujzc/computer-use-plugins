@@ -175,15 +175,22 @@ async def verify(binary, config, fixture, windows):
                         payload = event.get(
                             "payload", event.get("data", event.get("result", {}))
                         )
-                        if not isinstance(payload, dict) or payload.get(
-                            "session_id", session
-                        ) != session:
+                        if (
+                            not isinstance(payload, dict)
+                            or payload.get("session_id", session) != session
+                        ):
                             continue
-                        kind = payload.get("event_type") or event.get("event", event.get("type"))
+                        kind = payload.get("event_type") or event.get(
+                            "event", event.get("type")
+                        )
                         if kind == "chat.error":
-                            raise RuntimeError(f"WorkSwarm chat failed: {str(payload.get('content', ''))[:280]}")
+                            raise RuntimeError(
+                                f"WorkSwarm chat failed: {str(payload.get('content', ''))[:280]}"
+                            )
                         if kind == "chat.final":
-                            print("WorkSwarm delivered the chat.final event", flush=True)
+                            print(
+                                "WorkSwarm delivered the chat.final event", flush=True
+                            )
                             return
 
                 done = asyncio.create_task(completion())

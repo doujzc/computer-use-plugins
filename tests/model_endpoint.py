@@ -36,6 +36,10 @@ def blocks(value):
     return result
 
 
+OPENCODE_TOOL = 'tools["openjiuwen-computer-use"].computer_use'
+OPENCODE_SEARCH = 'return (await search({namespace:"openjiuwen-computer-use"})).items.map(x => x.path)'
+
+
 class Model:
     def __init__(self):
         self.steps = queue.Queue()
@@ -46,6 +50,8 @@ class Model:
         self.last_parts = []
         self.count = 0
         self.discoveries = 0
+        self.opencode_search_id = None
+        self.opencode_tool_found = False
         self.finished = False
         self.completed_with_tool = False
         self.verified = False
@@ -132,6 +138,26 @@ class Model:
                             for m in body.get("messages", [])
                         ):
                             desktop = ["tool_call"]
+                messages = body.get("messages", [])
+                code_mode = "Code Mode" in definitions.get("execute", {}).get(
+                    "description", ""
+                ) and any(
+                    m.get("role") == "system"
+                    and "openjiuwen-computer-use (" in str(m.get("content"))
+                    for m in messages
+                )
+                if code_mode and model.opencode_search_id:
+                    for message in messages:
+                        if (
+                            message.get("role") == "tool"
+                            and message.get("tool_call_id") == model.opencode_search_id
+                        ):
+                            found = json.loads(message["content"])
+                            model.opencode_tool_found = (
+                                isinstance(found, list) and OPENCODE_TOOL in found
+                            )
+                    if model.opencode_tool_found:
+                        desktop = ["execute"]
                 token = None
                 if desktop:
                     model.last_tools = desktop
@@ -214,6 +240,8 @@ class Model:
                 native = isinstance(token, dict)
                 if native:
                     args = token["arguments"]
+                elif token and code_mode and model.opencode_tool_found:
+                    args = {"code": f"return await {OPENCODE_TOOL}({json.dumps(args)})"}
                 elif token and discovered_name:
                     if batched:
                         args = {"calls": [{"name": discovered_name, "arguments": args}]}
@@ -280,6 +308,9 @@ class Model:
                         model.discoveries += 1
                         break
                 tool_call = bool(token or (name and not desktop))
+                if code_mode and not desktop and model.opencode_search_id is None:
+                    name, args, tool_call = "execute", {"code": OPENCODE_SEARCH}, True
+                    model.opencode_search_id = identifier
                 if names and not tool_call and not model.finished:
                     time.sleep(0.5)
                 if (
