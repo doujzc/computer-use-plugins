@@ -1,11 +1,11 @@
 # Install the exact public Windows package in a disposable directory with spaces in its name.
 param([Parameter(Mandatory)] [string]$Directory)
 $ErrorActionPreference = 'Stop'
-$version = '0.1.3'
+$version = '0.1.4'
 $asset = "openjiuwen-desktop-windows-x64-$version.zip"
 $archive = Join-Path $Directory $asset
 Invoke-WebRequest "https://github.com/doujzc/computer-use-plugins/releases/download/desktop-plugins-v$version/$asset" -OutFile $archive
-if ((Get-FileHash $archive).Hash -ne '2b46ca45dba07f9db0e5b7f75a57b1b52c090e2360b070ec82059de50bdc4d3f') { throw 'Portable release digest mismatch' }
+if ((Get-FileHash $archive).Hash -ne '85d94635765b4bf28a206ac30d319fb2c3b3a37437673e92b58db45002c853fd') { throw 'Portable release digest mismatch' }
 $unpacked = Join-Path $Directory 'unpacked'
 Expand-Archive $archive $unpacked
 $install = Join-Path $Directory 'installed kit'

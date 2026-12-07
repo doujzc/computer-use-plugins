@@ -18,8 +18,8 @@ jobs:
           $pkg = Join-Path $env:RUNNER_TEMP 'Claude.msix'
           Invoke-WebRequest -UseBasicParsing 'https://downloads.claude.ai/releases/win32/x64/18.19841.1/Claude-8de9990d09702d40816f7eba4cbf8cdb52d52f5b.msix' -OutFile $pkg
           if ((Get-FileHash $pkg).Hash -ne '48ad303e15ad2ac497a980b10752e457b4907fd79a607c4f2ee53da805941983') { throw 'Claude Desktop checksum mismatch' }
-          $bundle = Join-Path $env:RUNNER_TEMP 'openjiuwen-computer-use-0.1.3.mcpb'
-          Invoke-WebRequest -UseBasicParsing 'https://github.com/doujzc/computer-use-plugins/releases/download/desktop-plugins-v0.1.3/openjiuwen-computer-use-0.1.3.mcpb' -OutFile $bundle
-          if ((Get-FileHash $bundle).Hash -ne 'a25c1be9831bdb967624641a202396d82df94fe85cfa9626055df92e6c818423') { throw 'MCPB checksum mismatch' }
+          $bundle = Join-Path $env:RUNNER_TEMP 'openjiuwen-computer-use-0.1.4.mcpb'
+          Invoke-WebRequest -UseBasicParsing 'https://github.com/doujzc/computer-use-plugins/releases/download/desktop-plugins-v0.1.4/openjiuwen-computer-use-0.1.4.mcpb' -OutFile $bundle
+          if ((Get-FileHash $bundle).Hash -ne '5472a4d22d2ed754f0275545872aa2d536855677736da8faac450d48e6dd16dc') { throw 'MCPB checksum mismatch' }
           Add-AppxPackage -Path $pkg
           & ./tests/claude_desktop.ps1 -Bundle $bundle

@@ -1,6 +1,6 @@
 # 从宿主安装 Computer Use
 
-发行包支持 macOS 14 及以上的 Apple Silicon 和 Windows x64。下载对应系统的 ZIP 并完整解压。macOS 打开 `Install.command`，Windows 打开 `Install.cmd`。安装器自带 uv，首次联网准备 Python 和锁定的共享 SDK，并打开带有安装按钮的本地页面。macOS 在「系统设置 → 隐私与安全性」为启动工具的宿主授权辅助功能与屏幕录制。[下载发行包](https://github.com/doujzc/computer-use-plugins/releases/tag/desktop-plugins-v0.1.3)
+发行包支持 macOS 14 及以上的 Apple Silicon 和 Windows x64。下载对应系统的 ZIP 并完整解压。macOS 打开 `Install.command`，Windows 打开 `Install.cmd`。安装器自带 uv，首次联网准备 Python 和锁定的共享 SDK，并打开带有安装按钮的本地页面。macOS 在「系统设置 → 隐私与安全性」为启动工具的宿主授权辅助功能与屏幕录制。[下载发行包](https://github.com/doujzc/computer-use-plugins/releases/tag/desktop-plugins-v0.1.4)
 
 安装器输出本机的 `marketplace` 和 `config` 两个目录。配置中的绝对路径指向已经就绪的运行时。将下面的配置项合并到宿主已有配置，保留其他服务。
 
@@ -17,6 +17,7 @@
 | Cline | 在 MCP Servers 的配置页打开 `cline_mcp_settings.json`，加入 `config/cline.json` 中的服务。截图回执提供路径，Agent 用宿主的 `read_files` 读取原图。[官方文档](https://docs.cline.bot/mcp/configuring-mcp-servers) |
 | TRAE 中国版 | 点击安装页的 TRAE 中国版，在 IDE 的 MCP 面板核对启动命令并确认。[官方文档](https://docs.trae.cn/ide_mcp-server-install-links) |
 | WorkBuddy | 在本地工作环境的 MCP 设置导入 `config/mcp.json` 的服务。已配置同名桌面工具时，核对提供方为 `openjiuwen-computer-use`。[官方文档](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Plug-In) |
+| WorkBuddy Code Web | 把 `config/workbuddy-web.json` 中的服务合并到此宿主的 MCP 配置，启动 `codebuddy --serve` 并打开 Web 对话。操作应用后，在窗口预览选择「放大预览」打开画中画，通过外层「关闭」收起。实时帧暂不可用时，预览会标注「本次操作截图」。[宿主界面能力](https://www.workbuddy.ai/docs/zh/cli/mcp-apps) |
 | Kimi Code | 将 `config/mcp.json` 的服务合并到 `~/.kimi-code/mcp.json`，或放到项目的 `.kimi-code/mcp.json`。CLI 和桌面版分别打开新会话。[官方文档](https://www.kimi.com/code/docs/en/kimi-code-desktop/settings-and-extensions.html) |
 | Qwen Code | 从 `marketplace/plugins/openjiuwen-computer-use` 安装本地扩展，该目录内的 `mcp.json` 提供 MCP 和随包启动器。也可将 `config/mcp.json` 的服务加入 settings.json。[官方文档](https://github.com/QwenLM/qwen-code/blob/main/docs/users/extension/getting-started-extensions.md) |
 | Qoder CLI | 使用 `qoder mcp add --scope project openjiuwen-computer-use -- <command> <args…>`。逐项传入 `config/mcp.json` 里的命令和参数。[官方文档](https://docs.qoder.com/cli/mcp-servers) |

@@ -13,5 +13,5 @@
 | Agent | 支持平台 | 功能 | 使用与反馈 |
 | --- | --- | --- | --- |
 | [DeepSeek Harness · openJiuwen Computer Use](https://github.com/doujzc/dsh-computer-use-openjiuwen) | macOS Apple Silicon、Windows x64 | 对话操作、同会话变量和可拖动缩放的画中画 | [下载普通版](https://github.com/doujzc/dsh-computer-use-openjiuwen/releases/tag/v0.6.0) · [验收范围](hosts/VERIFICATION.md) |
-| [多宿主安装包 0.1.3](https://github.com/doujzc/computer-use-plugins/releases/tag/desktop-plugins-v0.1.3) | macOS 14+（Apple Silicon）、Windows x64 | 包含各宿主的插件清单、独立安装配置及 Claude Desktop 扩展 | [安装说明](hosts/README.md) · [逐宿主实测与已知限制](hosts/VERIFICATION.md) |
+| [多宿主安装包 0.1.4](https://github.com/doujzc/computer-use-plugins/releases/tag/desktop-plugins-v0.1.4) | macOS 14+（Apple Silicon）、Windows x64 | 包含各宿主的插件清单、独立安装配置及 Claude Desktop 扩展 | [安装说明](hosts/README.md) · [逐宿主实测与已知限制](hosts/VERIFICATION.md) |
 | [DeepSeek Harness · openJiuwen Computer Use-dev](https://github.com/doujzc/dsh-computer-use-openjiuwen-dev) | macOS 14+（Apple Silicon）、Windows（x64） | 对话桌面操作与画中画。开发版另带 SDK 切换、诊断和操作监控台 | [安装说明](https://github.com/doujzc/dsh-computer-use-openjiuwen-dev#安装) · [下载开发版](https://github.com/doujzc/dsh-computer-use-openjiuwen-dev/releases/latest) · [反馈问题](https://github.com/doujzc/dsh-computer-use-openjiuwen-dev/issues) |
