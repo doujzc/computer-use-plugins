@@ -12,7 +12,8 @@
 | GitHub Copilot in VS Code | 点击安装页的 VS Code，确认服务器后在本地窗口的 Chat 工具列表中启用。手工配置使用 `vscode.json`。[官方文档](https://code.visualstudio.com/api/extension-guides/ai/mcp) |
 | Cursor | 点击安装页的 Cursor，在 MCP 面板启用服务。支持插件的版本也可以加载 `marketplace/plugins/openjiuwen-computer-use`。[官方文档](https://cursor.com/docs/reference/plugins) |
 | Google Antigravity | 执行 `agy plugin install "<marketplace目录>/plugins/openjiuwen-computer-use"`，在新会话的 `/mcp` 或桌面 Customizations 确认工具。CLI 可在 `modelProvider` 为 `gemini` 时通过 `GOOGLE_GEMINI_BASE_URL` 指向自选的 Gemini 兼容端点。IDE 也可将标准 `mcp.json` 的服务项导入 MCP 配置。[官方文档](https://antigravity.google/docs/build-plugins/) |
-| Claude Desktop / Cowork | 在 Settings → Desktop app，点击 Extensions 旁的 Manage。打开 Advanced settings → Install Extension…，选择发行页的 `.mcpb`。旧版从 Settings → Extensions 进入。它使用宿主管理的 uv。分别在聊天和 Cowork 会话查看已启用的工具。[官方文档](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop) |
+| Claude Desktop / Cowork，使用 Claude 账号登录 | 在 Settings → Desktop app，点击 Extensions 旁的 Manage。打开 Advanced settings → Install Extension…，选择发行页的 `.mcpb`。旧版从 Settings → Extensions 进入。它使用宿主管理的 uv。[桌面扩展安装](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop) |
+| Claude Desktop / Cowork，使用自管推理网关 | 安装对应系统的 ZIP。若管理员允许本地服务，在 Settings → Developer → Edit Config 中合并安装器生成的 `config/mcp.json`；开启桌面扩展的设备从 Settings → Desktop app → Manage → Local MCP servers 进入。管理员统一配置时，在 Connectors 增加名为 `openjiuwen-computer-use` 的 **Local command (stdio)**，从同一文件复制 `command` 和每个 `args` 项，重启应用。[本地服务与托管连接器](https://claude.com/docs/third-party/claude-desktop/extensions) |
 | OpenCode | 将 `opencode.json` 的 `mcp` 项合并到本地项目或用户配置，执行 `opencode mcp list`。桌面应用打开同一个项目。[官方文档](https://opencode.ai/docs/mcp-servers/) |
 | Cline | 在 MCP Servers 的配置页打开 `cline_mcp_settings.json`，加入 `config/cline.json` 中的服务。截图回执提供路径，Agent 用宿主的 `read_files` 读取原图。[官方文档](https://docs.cline.bot/mcp/configuring-mcp-servers) |
 | TRAE 中国版 | 点击安装页的 TRAE 中国版，在 IDE 的 MCP 面板核对启动命令并确认。[官方文档](https://docs.trae.cn/ide_mcp-server-install-links) |
@@ -44,6 +45,7 @@ OpenClaw 2026.12.4 按节点和服务复用 MCP 连接。测试中，网页对�
 | WorkBuddy Code Web | 在预览里点击「放大预览」，拖动标题可移动，关闭后可重开。2.190.0 的窗框实测为 360 × 280。macOS 显示实时画面，Windows 实测在实时帧不可用时显示「本次操作截图」。 |
 | WorkSwarm Web | 截图随当前操作在对话中查看。 |
 | VS Code | 宿主提供内嵌和全屏显示模式。 |
+| Claude Desktop | 宿主文档列出对话内嵌、侧栏和全屏三种位置。侧栏和全屏都使用 `fullscreen` 模式。插件画中画在该宿主没有实测通过记录。[Claude 的显示模式](https://claude.com/docs/connectors/building/mcp-apps/display-modes) |
 | OpenClaw Web 的桌面节点 | 截图经节点工具交给模型。2026.12.4 的节点工具目录只传递调用信息，当前对话使用工具回执。 |
 | 纯 CLI | 工具通过回执提供观察和截图。 |
 

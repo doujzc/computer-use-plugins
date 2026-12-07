@@ -2,7 +2,7 @@
 
 共享 SDK 固定在上游 `06868a508b8528948a3ef4127c53a8c6aa34a572`。下列对话测试从宿主实际安装的工具发起，使用本机确定性的模型端点发出调用并检查宿主返回给模型的内容。测试不衡量商用模型理解自然语言的能力。单独列出的配置检查只说明安装入口可用。
 
-按产品统计共 19 个，DSH 普通版与开发版合并计算。14 个产品至少有一个入口在 macOS Apple Silicon 和 Windows x64 上都完成了宿主对话、真实截图和目标点击。Cursor、TRAE 中国版、Qoder、Kiro、Claude Desktop / Cowork 的登录后对话待验。各产品的桌面版、CLI 和网页分别记录。[macOS 六个 CLI 的回归作业](https://github.com/doujzc/computer-use-plugins/actions/runs/47903065559)
+按产品统计共 19 个，DSH 普通版与开发版合并计算。14 个产品至少有一个入口在 macOS Apple Silicon 和 Windows x64 上都完成了宿主对话、真实截图和目标点击。Cursor、TRAE 中国版、Qoder、Kiro 的登录后对话待验。Claude Desktop / Cowork 的个人版与自管推理版分别记录。各产品的桌面版、CLI 和网页分别记录。[macOS 六个 CLI 的回归作业](https://github.com/doujzc/computer-use-plugins/actions/runs/47903065559)
 
 ## 已经过宿主执行的操作
 
@@ -45,7 +45,9 @@ macOS 用独立测试窗口记录 mouseDown 和 mouseUp，并检查相邻控件�
 - Qoder CLI 1.1.107 已在两平台从项目配置注册、回读并列出服务。macOS 新用户配置的对话返回「Not logged in」。CLI 的自带密钥入口也取决于账户和方案。[Qoder 身份要求](https://docs.qoder.com/cli/authentication) · [自定义模型](https://docs.qoder.com/cli/custom-models) · [Windows 作业](https://github.com/doujzc/computer-use-plugins/actions/runs/47861621088/job/146776942534)
 - Kiro CLI 3.8.2 在两平台通过 `powers install` 安装 Agent Plugins 格式的包。Windows 已回读 Kiro 登记表、实际缓存的插件清单及 MCP 设置。macOS 新会话要求登录。Kiro IDE 的登录后验收从 Powers 面板导入同一目录。[首次启动](https://kiro.dev/docs/getting-started/installation/) · [本地目录导入](https://kiro.dev/docs/powers/installation/) · [Windows 作业](https://github.com/doujzc/computer-use-plugins/actions/runs/47861621088/job/146776943147)
 - TRAE 中国版 3.4.28 在 macOS 的全新 IDE 配置中打开正式安装链接，显示正确的插件名，经界面确认后生成 `User/mcp.json`。同版本 Windows IDE 也成功导入，已回读发行包的启动命令和五个参数。登录后的聊天另验。[Windows IDE](https://github.com/doujzc/computer-use-plugins/actions/runs/47867595242/job/146798038010) · [TRAE 安装链接](https://docs.trae.cn/ide_mcp-server-install-links)
-- Claude Desktop / Cowork 的 0.1.5 扩展通过了官方 MCPB 2.1.2 清单验证。按包内声明的 uv 命令独立启动，两端均验证了变量复用、重置隔离和预览协商。Mac 使用空依赖缓存，返回 7,574 字节 PNG 并保持原前台。Windows 使用参考 uv 0.12.5，返回 2,976 字节 PNG。两端目标均只收到一次点击。Windows 版 Claude Desktop 18.19841.1 的新用户首屏要求登录。宿主内安装确认、桌面对话及 Cowork 对话待验。[Windows 扩展服务与客户端](https://github.com/doujzc/computer-use-plugins/actions/runs/47902517795/job/146918968563) · [复现脚本](../tests/mcpb_runtime.py) · [宿主安装说明](README.md)
+- Claude Desktop / Cowork 的 0.1.5 扩展通过了官方 MCPB 2.1.2 清单验证。按包内声明的 uv 命令独立启动，两端均验证了变量复用、重置隔离和预览协商。Apple Silicon Mac 在空依赖缓存下返回 7,574 字节 PNG，用户前台保持。Windows x64 使用参考 uv 0.12.5，返回 2,979 字节 PNG。两端目标均只收到一次点击，两处对照保持零次。[Windows 扩展服务验收](https://github.com/doujzc/computer-use-plugins/actions/runs/47911247198/job/146948979777) · [复现脚本](../tests/mcpb_runtime.py)
+- 个人版 Claude Desktop 18.35363.2 在 macOS 和 Windows 的新用户环境中都显示登录页。Mac 这次使用 Intel 机器核对签名桌面应用的首次启动界面。扩展在客户端内的安装确认、登录后聊天及 Cowork 实际调用仍待验。[Mac 首次启动](https://github.com/doujzc/computer-use-plugins/actions/runs/47911247198/job/146948978835) · [Windows 首次启动](https://github.com/doujzc/computer-use-plugins/actions/runs/47911247198/job/146948979777)
+- Windows 自管推理版通过平台 ZIP 的本地命令加载了连接器。18.19841.1 和 18.35363.2 均在原生日志中确认 `openjiuwen-computer-use` 通过 stdio 连接并发现两个工具。提交任务后，客户端提示没有可用模型。该测试网关的 `desktop-test` 未出现在可选模型中，桌面工具调用次数为零。自管版真实对话仍待验。[Windows 托管连接器验收](https://github.com/doujzc/computer-use-plugins/actions/runs/47911247198/job/146948979492) · [首轮网关与客户端日志](https://github.com/doujzc/computer-use-plugins/actions/runs/47909015873/job/146941126297) · [网关模型配置](https://claude.com/docs/third-party/claude-desktop/gateway#models)
 
 WorkSwarm v0.2.8 使用的 AgentCore 默认将 MCP 图像转为长度说明。它通过每个服务的 `include_image_content` 选择是否保留图像。WorkSwarm 创建自定义服务时只转交明确列出的字段，其中缺少这个选项。实测打开 `react.enable_read_image_multimodal` 仍收到长度说明。[AgentCore 图像处理](https://github.com/openJiuwen-ai/agent-core/blob/2e77c1af1b2d284a5a02cbac070397048bc5678f/openjiuwen/core/foundation/tool/mcp/base.py#L59) · [WorkSwarm 服务配置](https://github.com/openJiuwen-ai/jiuwenswarm/blob/v0.2.8/jiuwenswarm/common/mcp_config.py#L133)
 

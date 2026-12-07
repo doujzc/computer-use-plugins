@@ -1,32 +1,58 @@
 name: Claude Desktop cold installation
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      route:
+        type: choice
+        options: [all, managed, personal, macos]
+        default: all
+      mac_runner:
+        type: choice
+        options: [macos-26, macos-15, macos-15-intel]
+        default: macos-26
 permissions:
   contents: read
 jobs:
   desktop:
+    if: inputs.route != 'macos'
+    strategy:
+      fail-fast: false
+      matrix:
+        route: ${{ fromJSON(inputs.route == 'all' && '["personal","managed"]' || format('["{0}"]', inputs.route)) }}
     runs-on: windows-2025
     timeout-minutes: 10
+    env:
+      PYTHONUTF8: '1'
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Open the official desktop with the released extension
+      - name: Install the official desktop
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
           $ProgressPreference = 'SilentlyContinue'
           $pkg = Join-Path $env:RUNNER_TEMP 'Claude.msix'
-          Invoke-WebRequest -UseBasicParsing 'https://downloads.claude.ai/releases/win32/x64/18.19841.1/Claude-8de9990d09702d40816f7eba4cbf8cdb52d52f5b.msix' -OutFile $pkg
-          if ((Get-FileHash $pkg).Hash -ne '48ad303e15ad2ac497a980b10752e457b4907fd79a607c4f2ee53da805941983') { throw 'Claude Desktop checksum mismatch' }
+          Invoke-WebRequest -UseBasicParsing 'https://downloads.claude.ai/releases/win32/x64/18.35363.2/Claude-46c892d3651cef29a7cebafbbdd8b13e91f4be30.msix' -OutFile $pkg
+          if ((Get-FileHash $pkg).Hash -ne 'ba462ca52f1640a028cece1ee4fe4dc6f2dbcd8c9ca364a6aa421e77abb19766') { throw 'Claude Desktop checksum mismatch' }
+          $signature = Get-AuthenticodeSignature $pkg
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Anthropic') { throw 'Claude Desktop publisher mismatch' }
+          Add-AppxPackage -Path $pkg
+          if ((Get-AppxPackage -Name Claude).PackageFamilyName -ne 'Claude_pzs8sxrjxfjjc') { throw 'Unexpected package identity' }
+      - name: Open the personal desktop with the released extension
+        if: matrix.route == 'personal'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
           $bundle = Join-Path $env:RUNNER_TEMP 'openjiuwen-computer-use-0.1.5.mcpb'
           Invoke-WebRequest -UseBasicParsing 'https://github.com/doujzc/computer-use-plugins/releases/download/desktop-plugins-v0.1.5/openjiuwen-computer-use-0.1.5.mcpb' -OutFile $bundle
           if ((Get-FileHash $bundle).Hash -ne '6073cef33341306ba09b52c37821edf5568ea030d34253436820c06861660cf7') { throw 'MCPB checksum mismatch' }
-          Add-AppxPackage -Path $pkg
           & ./tests/claude_desktop.ps1 -Bundle $bundle
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Verify the server declared in the released extension
+        if: matrix.route == 'personal'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -43,3 +69,41 @@ jobs:
           }
           uv --version
           python tests/mcpb_runtime.py "$env:RUNNER_TEMP/openjiuwen-computer-use-0.1.5.mcpb" --windows-fixture
+      - name: Verify native managed connector discovery and check conversation availability
+        if: matrix.route == 'managed'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -m pip install pywinauto==0.6.9 psutil==7.2.2
+          if ($LASTEXITCODE) { throw 'Native UI tools could not be installed' }
+          $kit = & ./tests/install_published_kit.ps1 -Directory $env:RUNNER_TEMP
+          $package = Get-AppxPackage -Name Claude
+          $manifest = Get-AppxPackageManifest $package.PackageFullName
+          $app = $manifest.Package.Applications.Application | Select-Object -First 1
+          $exe = Join-Path $package.InstallLocation $app.Executable
+          python tests/claude_managed_desktop.py $exe "$($package.PackageFamilyName)!$($app.Id)" "$kit/config/mcp.json"
+  macos:
+    if: inputs.route == 'all' || inputs.route == 'macos'
+    runs-on: ${{ inputs.mac_runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Open the published extension in the signed Mac desktop
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 2 -o Claude.zip https://downloads.claude.ai/releases/darwin/universal/18.35363.2/Claude-46c892d3651cef29a7cebafbbdd8b13e91f4be30.zip
+          echo 'ca154fdcc5547f2520c9a6235fb994d2f4cc259207fcbe350f319b1289eb23ae  Claude.zip' | shasum -a 256 -c -
+          ditto -x -k Claude.zip "$RUNNER_TEMP/claude-mac"
+          app="$RUNNER_TEMP/claude-mac/Claude.app"
+          codesign --verify --strict "$app"
+          bundle=openjiuwen-computer-use-0.1.5.mcpb
+          curl -fsSL --retry 2 -O "https://github.com/doujzc/computer-use-plugins/releases/download/desktop-plugins-v0.1.5/$bundle"
+          echo "6073cef33341306ba09b52c37821edf5568ea030d34253436820c06861660cf7  $bundle" | shasum -a 256 -c -
+          python "$GITHUB_WORKSPACE/tests/claude_desktop_macos.py" "$app" "$RUNNER_TEMP/$bundle"

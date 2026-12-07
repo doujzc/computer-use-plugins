@@ -12,7 +12,7 @@
 | CLI 与 VS Code 侧栏双平台已验收 | Cline | 复用首个可分发的 MCP 安装包，在 Cline 内验收安装后提交官方市场 | [市场收录申请](https://github.com/cline/mcp-marketplace) |
 | CLI 双平台已验收 | Claude Code | 从插件市场安装，在新开的本地会话中使用 MCP | [Claude Code 插件](https://claude.com/resources/articles/claude-code-plugins) |
 | CLI、app-server 和原生桌面对话均已双平台验收 | Codex | 发布标明 openJiuwen 来源的插件，在本地会话确认调用了该插件提供的工具 | [Codex 插件](https://developers.openai.com/plugins) |
-| 扩展服务双平台已验收，桌面对话待登录 | Claude Desktop / Cowork | 给桌面对话提供可直接安装的 `.mcpb`，单独验证 Cowork 通过桌面应用调用本地工具的安装路径 | [桌面扩展](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop) · [Cowork](https://support.claude.com/en/articles/15520349-use-claude-cowork-on-web-desktop-and-mobile) |
+| 扩展服务双平台已验收，Windows 自管版已发现工具，桌面对话待验 | Claude Desktop / Cowork | 个人版安装 `.mcpb`。自管推理版从平台 ZIP 配置本地连接器。聊天和 Cowork 各自验证实际调用 | [桌面扩展](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop) · [托管连接器](https://claude.com/docs/third-party/claude-desktop/extensions) |
 | CLI 与桌面对话双平台已验收 | OpenCode | 提供本地 MCP 启动配置，在终端和桌面客户端分别验收 | [OpenCode MCP](https://opencode.ai/docs/mcp-servers/) |
 | 双平台 IDE 均已确认导入 | TRAE | 在总仓提供国内版 MCP 安装按钮，验证从浏览器导入到 IDE 后的首次操作 | [安装链接](https://docs.trae.cn/ide_mcp-server-install-links) |
 | CLI 双平台已完成真实对话，桌面待验 | Google Antigravity | 同时规划桌面版和 CLI。个人用户的 Gemini CLI 迁移路径归在本项，另记企业兼容需求 | [Google 迁移公告](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/) · [迁移指南](https://antigravity.google/docs/cli/gcli-migration/) |
