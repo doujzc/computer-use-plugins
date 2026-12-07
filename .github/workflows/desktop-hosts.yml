@@ -9,7 +9,7 @@ on:
         default: windows-2025
       host:
         type: choice
-        options: [all, vscode, junie, hermes, openclaw]
+        options: [all, vscode, junie, hermes, openclaw, dsh]
         default: all
 
 permissions:
@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        host: ${{ fromJSON(inputs.host == 'all' && '["vscode","junie","hermes","openclaw"]' || format('["{0}"]', inputs.host)) }}
+        host: ${{ fromJSON(inputs.host == 'all' && '["vscode","junie","hermes","openclaw","dsh"]' || format('["{0}"]', inputs.host)) }}
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 20
     steps:
@@ -31,12 +31,24 @@ jobs:
         with:
           python-version: ${{ matrix.host == 'hermes' && '3.14' || '3.12' }}
       - uses: actions/setup-node@v7
-        if: matrix.host == 'openclaw'
+        if: matrix.host == 'openclaw' || matrix.host == 'dsh'
         with:
           node-version: 24
       - name: Install the published OpenClaw Gateway and node host
         if: matrix.host == 'openclaw'
         run: npm install --prefix .host --no-audit --no-fund openclaw@2026.12.4
+      - name: Run the released DSH bundle in the official host
+        if: matrix.host == 'dsh'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          npm install --prefix .host --no-audit --no-fund '@deepseek-ai/dsh@0.2.2-rc.5'
+          npm install --global pnpm@11.28.5
+          $archive = Join-Path $env:RUNNER_TEMP 'dsh-openjiuwen-computer-use-0.6.0.tgz'
+          Invoke-WebRequest -Uri 'https://github.com/doujzc/dsh-computer-use-openjiuwen/releases/download/v0.6.0/dsh-openjiuwen-computer-use-0.6.0.tgz' -OutFile $archive
+          if ((Get-FileHash $archive).Hash -ne '5199fda072df2a2852060295dafb69b82ea7040d3348bae5161403f32257161f') { throw 'DSH bundle digest mismatch' }
+          $platformArgs = if ($IsWindows) { @('--windows-fixture') } else { @() }
+          python tests/dsh_conversation.py .host/node_modules/@deepseek-ai/dsh/lib/bin.js $archive @platformArgs
       - uses: actions/checkout@v7
         if: matrix.host == 'hermes'
         with:
@@ -54,6 +66,7 @@ jobs:
         if: matrix.host == 'junie' && runner.os == 'Windows'
         run: python -m pip install pywinpty==3.1.2
       - name: Exercise the installed host with the platform's portable kit
+        if: matrix.host != 'dsh'
         shell: pwsh
         env:
           TEST_HOST: ${{ matrix.host }}

@@ -98,10 +98,21 @@ class Model:
                 # installed MCP tool names in the model context they send with it.
                 discovered_name = None
                 lookup = "openjiuwen computer_use"
+                broker_parameters = (
+                    definitions.get("tool_call", {})
+                    .get("parameters", {})
+                    .get("properties", {})
+                )
+                batched = "calls" in broker_parameters
                 if not desktop and "tool_call" in names:
+                    catalog = str(body.get("messages", []))
+                    if batched:
+                        catalog += definitions.get("tool_search", {}).get(
+                            "description", ""
+                        )
                     references = re.findall(
                         r"mcp[\w.-]*openjiuwen[\w.-]*?computer_use(?![\w.-])",
-                        str(body.get("messages", [])),
+                        catalog,
                         re.IGNORECASE,
                     )
                     if references:
@@ -110,8 +121,9 @@ class Model:
                         if any(
                             m.get("role") == "assistant"
                             and any(
-                                c.get("function", {}).get("name") == "tool_search"
-                                and lookup
+                                c.get("function", {}).get("name")
+                                == ("tool_describe" if batched else "tool_search")
+                                and (discovered_name if batched else lookup)
                                 in str(c.get("function", {}).get("arguments"))
                                 for c in m.get("tool_calls") or []
                             )
@@ -205,14 +217,18 @@ class Model:
                     else {}
                 )
                 if token and discovered_name:
-                    schema = definitions["tool_call"]["parameters"]["properties"]
-                    key = "arguments" if "arguments" in schema else "args"
-                    value = (
-                        json.dumps(args)
-                        if schema[key].get("type") == "string"
-                        else args
-                    )
-                    args = {"name": discovered_name, key: value}
+                    if batched:
+                        args = {"calls": [{"name": discovered_name, "arguments": args}]}
+                    else:
+                        key = (
+                            "arguments" if "arguments" in broker_parameters else "args"
+                        )
+                        value = (
+                            json.dumps(args)
+                            if broker_parameters[key].get("type") == "string"
+                            else args
+                        )
+                        args = {"name": discovered_name, key: value}
                 identifier = "call_" + uuid4().hex[:14]
                 if token:
                     model.waiting = identifier
@@ -236,6 +252,7 @@ class Model:
                 name = desktop[0] if desktop else ""
                 if not name and model.discoveries < 4:
                     for helper in (
+                        *(["tool_describe"] if batched and discovered_name else []),
                         "WaitForMcpServers",
                         "ToolSearch",
                         "SearchTools",
@@ -253,6 +270,10 @@ class Model:
                             for key in ("query", "search", "keyword")
                             if key in fields
                         }
+                        if helper == "tool_describe":
+                            args = {"names": [discovered_name]}
+                        elif "queries" in fields:
+                            args = {"queries": ["openjiuwen computer_use"]}
                         name = helper
                         model.discoveries += 1
                         break
