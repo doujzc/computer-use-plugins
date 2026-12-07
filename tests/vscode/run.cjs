@@ -18,7 +18,9 @@ async function next(name) {
   }
   throw Error('No test request from the local fixture')
 }
-exports.activate = () => {}
+exports.activate = () => {
+  if (process.env.OPENJIUWEN_CHAT_ACCEPTANCE === '1') require('./chat.cjs').run().catch(() => {})
+}
 exports.run = async () => {
   try {
     await wait(850)

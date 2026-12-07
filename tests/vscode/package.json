@@ -3,5 +3,6 @@
   "publisher": "desktop-fixture",
   "version": "0.0.1",
   "engines": {"vscode": "^1.100.0"},
+  "activationEvents": ["onStartupFinished"],
   "main": "./run.cjs"
 }

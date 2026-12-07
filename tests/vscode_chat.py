@@ -67,6 +67,7 @@ async def verify(binary, config):
             os.environ,
             OPENJIUWEN_ACCEPTANCE_DIRECTORY=tmp,
             OPENJIUWEN_ACCEPTANCE_PROMPT=PROMPT,
+            OPENJIUWEN_CHAT_ACCEPTANCE="1",
         )
         # The official portable editor can ship Copilot as a lazily installed extension.
         candidates = [
@@ -88,12 +89,19 @@ async def verify(binary, config):
             raise RuntimeError(
                 "VS Code could not install GitHub Copilot Chat from its marketplace"
             )
+        for base in (cli.parents[1] / "extensions", root / "extensions"):
+            providers = []
+            for manifest in base.glob("*/package.json"):
+                entry = json.loads(manifest.read_bytes())
+                identifier = entry.get("publisher", "") + "." + entry.get("name", "")
+                if "copilot" in identifier.lower():
+                    providers.append(identifier + "@" + entry.get("version", ""))
+            print(f"Installed providers in {base.name}: {providers}", flush=True)
         child = await asyncio.create_subprocess_exec(
             str(binary),
             f"--user-data-dir={user.parent}",
             f"--extensions-dir={root / 'extensions'}",
             f"--extensionDevelopmentPath={extension}",
-            f"--extensionTestsPath={extension / 'chat.cjs'}",
             "--remote-debugging-address=127.0.0.1",
             "--remote-debugging-port=0",
             "--disable-workspace-trust",
@@ -182,7 +190,7 @@ async def verify(binary, config):
             (root / "finished").touch()
             if child.returncode is None:
                 try:
-                    await asyncio.wait_for(child.wait(), 12)
+                    await asyncio.wait_for(child.wait(), 2)
                 except TimeoutError:
                     killer = await asyncio.create_subprocess_exec(
                         "taskkill",

@@ -12,8 +12,13 @@ async function write(root, name, value) {
 exports.run = async () => {
   const root = process.env.OPENJIUWEN_ACCEPTANCE_DIRECTORY
   try {
-    const extension = vscode.extensions.getExtension('GitHub.copilot-chat')
-    if (!extension) throw Error('GitHub Copilot Chat is missing from this editor')
+    await vscode.commands.executeCommand('workbench.action.chat.open', {query:'', isPartialQuery:true})
+    let extension
+    for (let attempt=0; attempt<30 && !extension; attempt++) {
+      extension = vscode.extensions.getExtension('GitHub.copilot-chat')
+      if (!extension) await delay(350)
+    }
+    if (!extension) throw Error('GitHub Copilot Chat is missing from the active editor. Related extensions: ' + vscode.extensions.all.map(e=>e.id).filter(id=>/github|chat|copilot/i.test(id)).join(', '))
     await extension.activate()
     await vscode.commands.executeCommand('workbench.mcp.startServer', '*', {waitForLiveTools: true})
     const until = Date.now() + 60000
