@@ -24,7 +24,7 @@
 | Hermes Agent | 将 `hermes.yaml` 的 `mcp_servers` 项合并到本机 Hermes 配置。自定义视觉模型启用 `model.supports_vision: true` 和 `agent.image_input_mode: native`。macOS 新配置可从已获辅助功能和屏幕录制权限的终端运行 `hermes gateway run`，保持它运行，再在另一终端启动 `hermes chat`。[官方文档](https://github.com/NousResearch/hermes-agent/blob/main/website/docs/user-guide/features/mcp.md) |
 | Kiro | CLI 执行 `kiro-cli powers install "<marketplace目录>/plugins/openjiuwen-computer-use"`。IDE 从 Powers 导入同一目录。该目录包含 Agent Plugins 清单、激活关键词和 MCP 配置。[官方文档](https://kiro.dev/docs/powers/create/) |
 | JetBrains Junie | 将标准 `mcp.json` 的服务并入用户或项目的 `.junie/mcp/mcp.json`。在 CLI 和 IDE 中分别启用。[官方文档](https://junie.jetbrains.com.cn/docs/junie-cli-mcp-configuration.html) |
-| OpenClaw | 在**目标桌面节点**安装 ZIP，将 `openclaw-node.json` 的 `nodeHost.mcp.servers` 项加入该节点的 `openclaw.json`，重新连接节点。多个节点提供同名工具时，按工具说明末尾的节点显示名选择目标桌面。一台 Mac 配一个桌面节点即可。同机两个节点交替截图时可能超时。2026.12.4 的 Web 控制界面支持内嵌和全屏预览。[官方文档](https://docs.openclaw.ai/nodes/mcp-and-skills) |
+| OpenClaw | 在**目标桌面节点**安装 ZIP，将 `openclaw-node.json` 的 `nodeHost.mcp.servers` 项加入该节点的 `openclaw.json`，重新连接节点。多个节点提供同名工具时，按工具说明末尾的节点显示名选择目标桌面。一台 Mac 配一个桌面节点即可。同机两个节点交替截图时可能超时。在 Web 聊天中可指名节点，请 Agent 读取或操作那台电脑。[官方文档](https://docs.openclaw.ai/nodes/mcp-and-skills) |
 | JiuwenSwarm / WorkSwarm | 网页对话在「扩展 → 我的 → 连接器 → 创建 → 配置连接器」粘贴安装目录下 `config/workswarm.json` 的完整内容，提交后回到任务，在输入框「＋ → 扩展 → 连接器」打开 `openjiuwen-computer-use`。若条目右侧显示连接按钮，点击后即可打开对话开关。直接通过 Gateway 接入时，把 `jiuwenswarm.yaml` 的 `mcp.servers` 项合并到 `config/config.yaml`。视觉模型需要在该文件启用 `react.enable_read_image_multimodal: true`；Agent 通过 `read_file` 获取截图。[宿主 MCP 配置](https://github.com/openJiuwen-ai/jiuwenswarm/blob/v0.2.10/docs/en/MCPConfiguration.md) |
 | DSH | 从普通版发行页下载 `.tgz`，在 DSH 的插件管理中安装并打开新对话。开发版和普通版在同一配置中选择一个提供工具。[DSH 普通版 0.6.0](https://github.com/doujzc/dsh-computer-use-openjiuwen/releases/tag/v0.6.0) |
 
@@ -34,6 +34,8 @@ Codex 的一次性脚本若要求新安装的工具在首轮可见，可使用 `
 
 工具名为 `computer_use`，有些宿主会在工具名前加服务名。先让 Agent 读取一个已经打开的应用，再让它在同一会话使用刚才的应用对象。同一条 MCP 连接可以复用变量，各宿主对对话和连接的对应关系分别实测。[各入口的核验进度](VERIFICATION.md)
 
+OpenClaw 2026.12.4 按节点和服务复用 MCP 连接。测试中，网页对话创建的变量也能通过同一节点的后续调用读取，重置另一节点后它仍在。使用同一个桌面节点的对话共享这份变量状态。[节点的会话管理](https://github.com/openclaw/openclaw/blob/v2026.12.4/src/node-host/mcp.ts#L219)
+
 ## 在哪里看到画中画
 
 | 入口 | 使用方式 |
@@ -41,7 +43,8 @@ Codex 的一次性脚本若要求新安装的工具在首轮可见，可使用 `
 | DSH 普通版的 Web 对话 | 对话中操作应用时显示浮窗，可以拖动、缩放、关闭和重新打开。 |
 | WorkBuddy Code Web | 在预览里点击「放大预览」，拖动标题可移动，关闭后可重开。2.190.0 的窗框实测为 360 × 280。macOS 显示实时画面，Windows 实测在实时帧不可用时显示「本次操作截图」。 |
 | WorkSwarm Web | 截图随当前操作在对话中查看。 |
-| VS Code、OpenClaw Web | 宿主提供内嵌和全屏显示模式。 |
+| VS Code | 宿主提供内嵌和全屏显示模式。 |
+| OpenClaw Web 的桌面节点 | 截图经节点工具交给模型。2026.12.4 的节点工具目录只传递调用信息，当前对话使用工具回执。 |
 | 纯 CLI | 工具通过回执提供观察和截图。 |
 
 Codex 桌面版通过本地模型网关完成了截图与点击。在实测的 Mac 版本，展开操作记录可查看回执，宿主未打开插件画中画。各项按宿主、版本和平台登记。[画中画与桌面对话的实测记录](VERIFICATION.md)
