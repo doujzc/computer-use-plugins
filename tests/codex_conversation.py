@@ -17,7 +17,11 @@ from model_endpoint import blocks
 from windows_window import check as check_windows
 
 
-def desktop_tool(definitions):
+def desktop_tool(body):
+    definitions = list(body.get("tools", []))
+    for message in body.get("input", []):
+        if message.get("type") == "additional_tools":
+            definitions.extend(message["tools"])
     for definition in definitions:
         name = definition.get("name", "")
         if "openjiuwen" not in name.lower():
@@ -28,13 +32,19 @@ def desktop_tool(definitions):
             tool.get("name") == "computer_use" for tool in definition.get("tools", [])
         ):
             return {"namespace": name, "name": "computer_use"}
+    for definition in definitions:
+        if definition.get("name") == "functions" and any(
+            tool.get("name") == "exec" and tool.get("type") == "custom"
+            for tool in definition.get("tools", [])
+        ):
+            return {"namespace": "functions", "name": "exec"}
     return None
 
 
 def tool_result(inputs, call_id):
     for index, item in enumerate(inputs):
         if (
-            item.get("type") == "function_call_output"
+            item.get("type") in {"function_call_output", "custom_tool_call_output"}
             and item.get("call_id") == call_id
         ):
             result = blocks(item.get("output", []))
@@ -61,11 +71,13 @@ def stream_output(item, model):
         "usage": {"input_tokens": 100, "output_tokens": 25, "total_tokens": 125},
     }
     position = {"output_index": 0, "item_id": item["id"]}
-    calling = item["type"] == "function_call"
+    field = {"function_call": "arguments", "custom_tool_call": "input"}.get(
+        item["type"]
+    )
     start = {
         **item,
         "status": "in_progress",
-        **({"arguments": ""} if calling else {"content": []}),
+        **({field: ""} if field else {"content": []}),
     }
     events = [
         (
@@ -74,17 +86,22 @@ def stream_output(item, model):
         ),
         ("response.output_item.added", {"output_index": 0, "item": start}),
     ]
-    if calling:
+    if field:
+        event = (
+            "response.function_call_arguments"
+            if field == "arguments"
+            else "response.custom_tool_call_input"
+        )
         events.append(
             (
-                "response.function_call_arguments.delta",
-                {**position, "delta": item["arguments"]},
+                event + ".delta",
+                {**position, "delta": item[field]},
             )
         )
         events.append(
             (
-                "response.function_call_arguments.done",
-                {**position, "arguments": item["arguments"]},
+                event + ".done",
+                {**position, field: item[field]},
             )
         )
     else:
@@ -138,7 +155,7 @@ class Responses:
                 if captured is not None:
                     owner.pending = None
                     owner.results.put(captured)
-                target = desktop_tool(tools)
+                target = desktop_tool(body)
                 step = (
                     owner.calls.get(timeout=80)
                     if target and not owner.pending
@@ -171,6 +188,15 @@ class Responses:
                             {"code": step, "title": "Verify desktop integration"}
                         ),
                     }
+                    if target == {"namespace": "functions", "name": "exec"}:
+                        arguments = item.pop("arguments")
+                        item["type"] = "custom_tool_call"
+                        item["input"] = (
+                            'const matches = ALL_TOOLS.filter(t => t.name.includes("openjiuwen") && t.name.endsWith("__computer_use"));\n'
+                            'if (matches.length !== 1) throw Error("Expected one openJiuwen tool, found " + matches.length);\n'
+                            f"const receipt = await tools[matches[0].name]({arguments});\n"
+                            'for (const part of receipt.content) { if (part.type === "image") image(part); else if (part.type === "text") text(part.text); }'
+                        )
                 data = stream_output(item, body["model"])
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream")

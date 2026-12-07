@@ -1,4 +1,4 @@
-name: Codex CLI model conversation
+name: Codex model conversations
 on: workflow_dispatch
 permissions:
   contents: read
@@ -25,3 +25,30 @@ jobs:
           $kit = & ./tests/install_published_kit.ps1 -Directory $env:RUNNER_TEMP
           $cli = (Resolve-Path '.host/node_modules/@openai/codex/bin/codex.js').Path
           python tests/codex_conversation.py $cli "$kit/marketplace" --windows-fixture
+  desktop:
+    runs-on: windows-2025
+    timeout-minutes: 14
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.59.0
+      - name: Install the Store package and send the task from its native composer
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          $kit = & ./tests/install_published_kit.ps1 -Directory $env:RUNNER_TEMP
+          $msix = Join-Path $env:RUNNER_TEMP 'ChatGPT-x64.msix'
+          Invoke-WebRequest -UseBasicParsing 'https://persistent.oaistatic.com/codex-app-prod/ChatGPT-x64.msix' -OutFile $msix
+          Add-AppxPackage -Path $msix
+          $pkg = Get-AppxPackage -Name 'OpenAI.Codex'
+          if ($pkg.Publisher -ne 'CN=50BDFD77-8903-4850-9FFE-6E8522F64D5B' -or $pkg.Version -ne '26.1201.5006.0') { throw 'Unexpected signed desktop package or version' }
+          Write-Output "Installed $($pkg.PackageFullName)"
+          $app = Join-Path $pkg.InstallLocation 'app'
+          python tests/codex_desktop.py "$app/ChatGPT.exe" "$app/resources/codex.exe" "$kit/marketplace"
