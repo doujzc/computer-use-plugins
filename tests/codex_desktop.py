@@ -19,22 +19,35 @@ from windows_window import check as windows_window
 
 async def composer(page):
     editor = page.locator("textarea:visible,[contenteditable=true]:visible").last
+    previous = None
     async with asyncio.timeout(85):
         while not await editor.is_visible():
             go = page.get_by_role(
-                "button", name=re.compile(r"^(Go to ChatGPT|前往 ChatGPT)$", re.IGNORECASE)
+                "button",
+                name=re.compile(r"^(Go to ChatGPT|前往 ChatGPT)$", re.IGNORECASE),
             ).first
             if await go.is_visible():
                 await go.click()
                 continue
             body = (await page.locator("body").inner_text()).lower()
+            if body != previous:
+                print(
+                    "Fresh desktop welcome:", " ".join(body.split())[:500], flush=True
+                )
+                previous = body
             if (
                 "先从一个简单任务" in body
                 or "start with a simple task" in body
                 or "欢迎使用 chatgpt 桌面版" in body
                 or "welcome to chatgpt desktop" in body
+                or "welcome to the chatgpt" in body
+                or "best describes your work" in body
+                or "best describes your role" in body
+                or "let’s start with" in body
             ):
-                skip = page.get_by_text(re.compile("^(Skip|跳过)$", re.IGNORECASE)).first
+                skip = page.get_by_text(
+                    re.compile("^(Skip|Skip for now|跳过)$", re.IGNORECASE)
+                ).first
                 if await skip.is_visible():
                     await skip.click()
                     continue
