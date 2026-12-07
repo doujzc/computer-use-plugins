@@ -107,7 +107,7 @@ class NodeTools:
         return text, content
 
 
-async def check(binary, config, windows, fixture):
+async def check(binary, config, windows, fixture, release_previous=False):
     command = (
         ["node", str(binary)] if binary.suffix in (".js", ".mjs") else [str(binary)]
     )
@@ -316,6 +316,12 @@ async def check(binary, config, windows, fixture):
                 "print('reset', 'node_marker' not in globals())"
             )
             assert "reset True" in result, result
+            if release_previous:
+                await clients[1].invoke("computer_use_reset", {})
+                print(
+                    "Control: released B's test session before A captures the same Mac.",
+                    flush=True,
+                )
             if windows:
                 await windows_window(lambda: nullcontext(clients[0]))
             if fixture:
@@ -384,7 +390,18 @@ if __name__ == "__main__":
     p.add_argument("config", type=Path)
     p.add_argument("--macos-fixture", type=Path)
     p.add_argument("--windows-fixture", action="store_true")
+    p.add_argument(
+        "--release-previous-session",
+        action="store_true",
+        help="Reset test node B before taking another screenshot on the same physical desktop.",
+    )
     args = p.parse_args()
     asyncio.run(
-        check(args.binary, args.config, args.windows_fixture, args.macos_fixture)
+        check(
+            args.binary,
+            args.config,
+            args.windows_fixture,
+            args.macos_fixture,
+            args.release_previous_session,
+        )
     )

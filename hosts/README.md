@@ -24,7 +24,7 @@
 | Hermes Agent | 将 `hermes.yaml` 的 `mcp_servers` 项合并到本机 Hermes 配置。自定义视觉模型启用 `model.supports_vision: true` 和 `agent.image_input_mode: native`。macOS 新配置可从已获辅助功能和屏幕录制权限的终端运行 `hermes gateway run`，保持它运行，再在另一终端启动 `hermes chat`。[官方文档](https://github.com/NousResearch/hermes-agent/blob/main/website/docs/user-guide/features/mcp.md) |
 | Kiro | CLI 执行 `kiro-cli powers install "<marketplace目录>/plugins/openjiuwen-computer-use"`。IDE 从 Powers 导入同一目录。该目录包含 Agent Plugins 清单、激活关键词和 MCP 配置。[官方文档](https://kiro.dev/docs/powers/create/) |
 | JetBrains Junie | 将标准 `mcp.json` 的服务并入用户或项目的 `.junie/mcp/mcp.json`。在 CLI 和 IDE 中分别启用。[官方文档](https://junie.jetbrains.com.cn/docs/junie-cli-mcp-configuration.html) |
-| OpenClaw | 在**目标桌面节点**安装 ZIP，将 `openclaw-node.json` 的 `nodeHost.mcp.servers` 项加入该节点的 `openclaw.json`，重新连接节点。在 Gateway 选择这台已配对节点提供的工具。2026.12.4 的 Web 控制界面支持内嵌和全屏预览。[官方文档](https://docs.openclaw.ai/nodes/mcp-and-skills) |
+| OpenClaw | 在**目标桌面节点**安装 ZIP，将 `openclaw-node.json` 的 `nodeHost.mcp.servers` 项加入该节点的 `openclaw.json`，重新连接节点。多个节点提供同名工具时，按工具说明末尾的节点显示名选择目标桌面。一台 Mac 配一个桌面节点即可。同机两个节点交替截图时可能超时。2026.12.4 的 Web 控制界面支持内嵌和全屏预览。[官方文档](https://docs.openclaw.ai/nodes/mcp-and-skills) |
 | JiuwenSwarm / WorkSwarm | 网页对话在「扩展 → 我的 → 连接器 → 创建 → 配置连接器」粘贴安装目录下 `config/workswarm.json` 的完整内容，提交后回到任务，在输入框「＋ → 扩展 → 连接器」打开 `openjiuwen-computer-use`。若条目右侧显示连接按钮，点击后即可打开对话开关。直接通过 Gateway 接入时，把 `jiuwenswarm.yaml` 的 `mcp.servers` 项合并到 `config/config.yaml`。视觉模型需要在该文件启用 `react.enable_read_image_multimodal: true`；Agent 通过 `read_file` 获取截图。[宿主 MCP 配置](https://github.com/openJiuwen-ai/jiuwenswarm/blob/v0.2.10/docs/en/MCPConfiguration.md) |
 | DSH | 从普通版发行页下载 `.tgz`，在 DSH 的插件管理中安装并打开新对话。开发版和普通版在同一配置中选择一个提供工具。[DSH 普通版 0.6.0](https://github.com/doujzc/dsh-computer-use-openjiuwen/releases/tag/v0.6.0) |
 
@@ -39,7 +39,7 @@ Codex 的一次性脚本若要求新安装的工具在首轮可见，可使用 `
 | 入口 | 使用方式 |
 | --- | --- |
 | DSH 普通版的 Web 对话 | 对话中操作应用时显示浮窗，可以拖动、缩放、关闭和重新打开。 |
-| WorkBuddy Code Web | 在预览里点击「放大预览」。macOS 实测显示实时画面，Windows 实测在实时帧暂不可用时显示标注为「本次操作截图」的图像。 |
+| WorkBuddy Code Web | 在预览里点击「放大预览」，拖动标题可移动，关闭后可重开。2.190.0 的窗框实测为 360 × 280。macOS 显示实时画面，Windows 实测在实时帧不可用时显示「本次操作截图」。 |
 | WorkSwarm Web | 截图随当前操作在对话中查看。 |
 | VS Code、OpenClaw Web | 宿主提供内嵌和全屏显示模式。 |
 | 纯 CLI | 工具通过回执提供观察和截图。 |
