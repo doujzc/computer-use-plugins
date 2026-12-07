@@ -29,8 +29,13 @@ Invoke-WebRequest -Uri $url -OutFile $archive -TimeoutSec 240
 if ((Get-FileHash $archive).Hash -ne $digest) { throw "$Name release digest mismatch" }
 Write-Host "Verified the $Name release"
 if ($IsWindows) {
-    $p = Start-Process -FilePath $archive -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /MERGETASKS=!runcode,!desktopicon /DIR=`"$Destination`"" -PassThru
-    # Inno can start the desktop app before returning. That GUI lives beyond installation.
+    $arguments = if ($Name -eq 'workbuddy') {
+        "/S /D=$Destination"
+    } else {
+        "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /MERGETASKS=!desktopicon /DIR=`"$Destination`""
+    }
+    $p = Start-Process -FilePath $archive -ArgumentList $arguments -PassThru
+    # An installer can start its desktop app before returning.
     if (-not $p.WaitForExit(240000)) { throw "$Name installer is still running after four minutes" }
     if ($p.ExitCode -ne 0) { throw "$Name installer exit $($p.ExitCode)" }
     $binaryName = if ($Name -eq 'workswarm') { 'workswarm.exe' } else { 'codebuddy-lite-wb.mjs' }
