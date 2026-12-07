@@ -4,6 +4,31 @@
 
 按产品统计共 19 个，DSH 普通版与开发版合并计算。14 个产品至少有一个入口在 macOS Apple Silicon 和 Windows x64 上都完成了宿主对话、真实截图和目标点击。Cursor、TRAE 中国版、Qoder、Kiro 的登录后对话待验。Claude Desktop / Cowork 的个人版与自管推理版分别记录。各产品的桌面版、CLI 和网页分别记录。[macOS 六个 CLI 的回归作业](https://github.com/doujzc/computer-use-plugins/actions/runs/47903065559)
 
+## 同名输入框的写入验收
+
+2026-12-08，以下 14 个产品各有一个入口，在 Apple Silicon Mac（macOS 26.6.1）和 Windows x64 上完成了同一条任务链。宿主先截图并单击目标按钮，随后从指定窗口的无障碍树找到目标输入框，调用一次 `Element.type_text`，最后重新读取窗口。28 个组合都从界面读回了唯一标记，模型补写次数为零。[Mac 各宿主的运行输出](evidence/2026-12-08-macos-field-writes.txt) · [跨平台用例](../tests/field_write.py)
+
+目标窗口内有一个相邻输入框，同一进程的第二个窗口和独立前台进程各有一个同名输入框。原生表单记录每个字段的变化和当时的前台进程。28 个组合中，只有目标字段发生变化，最终值都与一份标记完全相等。Mac 上写入和回读时前台都是独立对照进程。Windows 上这两个时刻的前台都是目标进程。另在 Mac 上故意将同一写入发给相邻字段，验收按实际接收者判为失败。[AppKit 表单](../tests/field-form.swift) · [Windows Forms 表单](../tests/field-form.ps1)
+
+表中次数覆盖整条宿主对话，包括枚举、变量复用、读取和操作。Cline 和 WorkSwarm 还通过各自的文件工具把截图交给模型。OpenClaw 的 Mac 用例先验证 B 的对话与写入，再释放 B 的测试会话，继续验 A 的截图。
+
+| 宿主入口 | 整条对话的工具调用数（Mac / Windows） | Windows x64 验收作业 |
+| --- | --- | --- |
+| DSH 普通版 | 7 / 7 | [查看原生窗口和宿主记录](https://github.com/doujzc/computer-use-plugins/actions/runs/47914842428/job/146961805865) |
+| Antigravity CLI | 7 / 7 | [查看原生窗口和宿主记录](https://github.com/doujzc/computer-use-plugins/actions/runs/47915457141/job/146963971666) |
+| Claude Code | 7 / 7 | [查看原生窗口和宿主记录](https://github.com/doujzc/computer-use-plugins/actions/runs/47914835703/job/146961783130) |
+| Codex CLI | 7 / 7 | [查看原生窗口和宿主记录](https://github.com/doujzc/computer-use-plugins/actions/runs/47914827352/job/146961756143) |
+| GitHub Copilot CLI | 7 / 7 | [查看原生窗口和宿主记录](https://github.com/doujzc/computer-use-plugins/actions/runs/47914835703/job/146961782383) |
+| Cline CLI | 8 / 10 | [查看原生窗口和宿主记录](https://github.com/doujzc/computer-use-plugins/actions/runs/47915465896/job/146964002731) |
+| OpenCode CLI | 7 / 7 | [查看原生窗口和宿主记录](https://github.com/doujzc/computer-use-plugins/actions/runs/47914835703/job/146961783197) |
+| Kimi CLI | 7 / 7 | [查看原生窗口和宿主记录](https://github.com/doujzc/computer-use-plugins/actions/runs/47914835703/job/146961783137) |
+| Qwen Code CLI | 7 / 7 | [查看原生窗口和宿主记录](https://github.com/doujzc/computer-use-plugins/actions/runs/47914835703/job/146961783004) |
+| Hermes Agent CLI 和 Gateway | 7 / 7 | [查看原生窗口和宿主记录](https://github.com/doujzc/computer-use-plugins/actions/runs/47915482499/job/146964060487) |
+| Junie CLI | 7 / 7 | [查看原生窗口和宿主记录](https://github.com/doujzc/computer-use-plugins/actions/runs/47915474121/job/146964030112) |
+| WorkBuddy 内置 Agent | 7 / 7 | [查看原生窗口和宿主记录](https://github.com/doujzc/computer-use-plugins/actions/runs/47914849702/job/146961831979) |
+| JiuwenSwarm / WorkSwarm Gateway | 8 / 10 | [查看原生窗口和宿主记录](https://github.com/doujzc/computer-use-plugins/actions/runs/47915490753/job/146964088363) |
+| OpenClaw Gateway 的 desktop-b 节点 | 7 / 7 | [查看原生窗口和宿主记录](https://github.com/doujzc/computer-use-plugins/actions/runs/47915498229/job/146964118961) |
+
 ## 已经过宿主执行的操作
 
 macOS 用独立测试窗口记录 mouseDown 和 mouseUp，并检查相邻控件、同进程另一窗口和用户前台。Windows 用 Windows Forms 的目标、相邻按钮和同名对照窗口分别计数。下表的「一次点击」均通过实际接收者检查。字节数是其中一次验收的截图大小。

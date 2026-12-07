@@ -13,6 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from field_write import check as check_field_write
 from macos_window import check as macos_window
 from windows_window import check as windows_window
 
@@ -240,6 +241,8 @@ async def verify(binary, kit, fixture):
                 await macos_window(fixture, lambda: nullcontext(gateway))
             elif os.name == "nt":
                 await windows_window(lambda: nullcontext(gateway))
+            if fixture is not None or os.name == "nt":
+                await check_field_write(gateway)
             gateway.steps.put(None)
             if await asyncio.wait_for(child.wait(), 30):
                 raise RuntimeError("Antigravity failed to finish the turn")

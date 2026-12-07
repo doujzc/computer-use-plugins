@@ -10,6 +10,7 @@ from contextlib import AsyncExitStack, nullcontext
 from pathlib import Path
 from uuid import uuid4
 
+from field_write import check as check_field_write
 from macos_window import check as macos_window
 from model_endpoint import Model
 from windows_window import check as windows_window
@@ -317,6 +318,8 @@ async def check(binary, config, windows, fixture, release_previous=False, web=Fa
                 await windows_window(lambda: nullcontext(model))
             if fixture:
                 await macos_window(fixture, lambda: nullcontext(model))
+            if fixture or windows:
+                await check_field_write(model)
             model.finish(verified=True)
             if page:
                 await page.get_by_text(

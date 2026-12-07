@@ -14,6 +14,7 @@ from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 import yaml
+from field_write import check as check_field_write
 from host_image_files import NativeReader
 from macos_window import check as macos_window
 from model_endpoint import Model
@@ -70,14 +71,17 @@ async def verify_tools(model, fixture, windows):
         await windows_window(lambda: nullcontext(reader))
     elif fixture:
         await macos_window(fixture, lambda: nullcontext(reader))
+    if fixture or windows:
+        await check_field_write(reader)
     model.finish(verified=True)
 
 
-async def verify(binary, config, fixture, windows, web_config):
+async def verify(binary, config, fixture, windows, web_config, workspace_root=None):
     # WorkSwarm binds a filesystem Unix socket in the workspace on macOS.
     with TemporaryDirectory(
         prefix="workswarm-",
-        dir=os.environ.get("RUNNER_TEMP") if os.name == "nt" else "/tmp",
+        dir=workspace_root
+        or (os.environ.get("RUNNER_TEMP") if os.name == "nt" else "/tmp"),
     ) as tmp:
         root = Path(tmp)
         model = Model()
@@ -312,6 +316,11 @@ if __name__ == "__main__":
     )
     parser.add_argument("--macos-fixture", type=Path)
     parser.add_argument("--windows-fixture", action="store_true")
+    parser.add_argument(
+        "--workspace-root",
+        type=Path,
+        help="Short writable path for the test workspace and Unix sockets",
+    )
     args = parser.parse_args()
     asyncio.run(
         verify(
@@ -320,5 +329,6 @@ if __name__ == "__main__":
             args.macos_fixture,
             args.windows_fixture,
             args.web_config,
+            args.workspace_root,
         )
     )

@@ -1,0 +1,88 @@
+param([string]$StateDir, [string]$WindowTitle, [ValidateSet('form', 'guard')] [string]$Role)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class FieldDesktop {
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+}
+'@
+$fields = @{}
+$seen = @{}
+$atChange = @{}
+$changedFields = @{}
+$previous = @{ data = ''; values = $null }
+$stateFile = Join-Path $StateDir "$Role.json"
+$expiry = [DateTime]::UtcNow.AddSeconds(150)
+function Save-State {
+    [uint32]$front = 0
+    [void][FieldDesktop]::GetWindowThreadProcessId([FieldDesktop]::GetForegroundWindow(), [ref]$front)
+    $values = [ordered]@{}
+    foreach ($key in $fields.Keys | Sort-Object) { $values[$key] = $fields[$key].Text }
+    if ($null -ne $previous.values) {
+        foreach ($key in $values.Keys) {
+            if ($values[$key] -cne $previous.values[$key]) {
+                $atChange[$front] = $true
+                $changedFields[$key] = $true
+            }
+        }
+    }
+    if (Test-Path (Join-Path $StateDir 'armed')) { $seen[$front] = $true }
+    $data = @{
+        pid = $PID; front = $front; fields = $values; changedFields = @($changedFields.Keys)
+        atChange = @($atChange.Keys); observedFront = @($seen.Keys)
+    } | ConvertTo-Json -Compress
+    if ($data -ne $previous.data) {
+        $temp = "$stateFile.new"
+        [IO.File]::WriteAllText($temp, $data)
+        if ([IO.File]::Exists($stateFile)) { [IO.File]::Replace($temp, $stateFile, "$stateFile.old") }
+        else { [IO.File]::Move($temp, $stateFile) }
+        $previous.data = $data
+        $previous.values = $values
+    }
+}
+function New-Form($title, $x) {
+    $form = New-Object Windows.Forms.Form
+    $form.Text = $title
+    $form.StartPosition = 'Manual'
+    $form.Location = New-Object Drawing.Point($x, 140)
+    $form.ClientSize = New-Object Drawing.Size(285, 115)
+    return $form
+}
+function Add-Field($key, $label, $form, $y) {
+    $box = New-Object Windows.Forms.TextBox
+    $box.AccessibleName = $label
+    $box.Location = New-Object Drawing.Point(15, $y)
+    $box.Width = 250
+    if ($key -ne 'target') { $box.Text = $key }
+    $fields[$key] = $box
+    $form.Controls.Add($box)
+    $box.Add_TextChanged({ Save-State })
+}
+if ($Role -eq 'guard') {
+    $main = New-Form "$WindowTitle foreground" 530
+    Add-Field 'guard' 'Target field' $main 25
+    $main.Add_Shown({ $main.Activate(); [void]$fields['guard'].Focus(); Save-State })
+} else {
+    $main = New-Form $WindowTitle 35
+    $sibling = New-Form "$WindowTitle sibling" 190
+    Add-Field 'target' 'Target field' $main 15
+    Add-Field 'adjacent' 'Adjacent field' $main 65
+    Add-Field 'sibling' 'Target field' $sibling 25
+    $main.Add_Shown({ $sibling.Show(); Save-State })
+}
+$timer = New-Object Windows.Forms.Timer
+$timer.Interval = 40
+$timer.Add_Tick({
+    Save-State
+    if ((Test-Path (Join-Path $StateDir 'stop')) -or [DateTime]::UtcNow -ge $expiry) {
+        $timer.Stop()
+        if ($Role -eq 'form') { $sibling.Close() }
+        $main.Close()
+    }
+})
+$timer.Start()
+[Windows.Forms.Application]::Run($main)

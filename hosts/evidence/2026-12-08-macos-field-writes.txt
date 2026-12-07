@@ -1,0 +1,74 @@
+macOS 26.6.1 arm64 / published desktop kit 0.1.5 and DSH plugin 0.6.0
+SDK revision: 06868a508b8528948a3ef4127c53a8c6aa34a572
+Local native host conversations, deterministic loopback model, 2026-12-08 (Asia/Shanghai).
+Selected lines from each host run:
+
+dsh
+PASS: image/webp (8862 bytes), one directed down/up, adjacent and sibling controls untouched, foreground retained.
+PASS field write: target contains the unique marker once; adjacent, sibling and foreground fields preserved; model read it back; one write, zero retries; foreground retained=True, at input=['guard'], after readback=guard.
+PASS released DSH plugin; 7 calls in one conversation
+
+antigravity
+PASS: image/png (7094 bytes), one directed down/up, adjacent and sibling controls untouched, foreground retained.
+PASS field write: target contains the unique marker once; adjacent, sibling and foreground fields preserved; model read it back; one write, zero retries; foreground retained=True, at input=['guard'], after readback=guard.
+PASS Antigravity model received 7 installed tool results in one CLI turn.
+
+claude
+PASS: image/png (7427 bytes), one directed down/up, adjacent and sibling controls untouched, foreground retained.
+PASS field write: target contains the unique marker once; adjacent, sibling and foreground fields preserved; model read it back; one write, zero retries; foreground retained=True, at input=['guard'], after readback=guard.
+PASS: claude dispatched 7 tool calls; actual desktop directory and session variable verified.
+
+codex
+PASS: image/png (7377 bytes), one directed down/up, adjacent and sibling controls untouched, foreground retained.
+PASS field write: target contains the unique marker once; adjacent, sibling and foreground fields preserved; model read it back; one write, zero retries; foreground retained=True, at input=['guard'], after readback=guard.
+PASS genuine Codex CLI model turn, 7 installed MCP operations
+
+copilot
+PASS: image/png (7200 bytes), one directed down/up, adjacent and sibling controls untouched, foreground retained.
+PASS field write: target contains the unique marker once; adjacent, sibling and foreground fields preserved; model read it back; one write, zero retries; foreground retained=True, at input=['guard'], after readback=guard.
+PASS: copilot dispatched 7 tool calls; actual desktop directory and session variable verified.
+
+cline
+PASS: image/png (7145 bytes), one directed down/up, adjacent and sibling controls untouched, foreground retained.
+PASS field write: target contains the unique marker once; adjacent, sibling and foreground fields preserved; model read it back; one write, zero retries; foreground retained=True, at input=['guard'], after readback=guard.
+PASS: cline dispatched 8 tool calls; actual desktop directory and session variable verified.
+
+opencode
+PASS: image/png (7320 bytes), one directed down/up, adjacent and sibling controls untouched, foreground retained.
+PASS field write: target contains the unique marker once; adjacent, sibling and foreground fields preserved; model read it back; one write, zero retries; foreground retained=True, at input=['guard'], after readback=guard.
+PASS: opencode dispatched 7 tool calls; actual desktop directory and session variable verified.
+
+kimi
+PASS: image/png (7321 bytes), one directed down/up, adjacent and sibling controls untouched, foreground retained.
+PASS field write: target contains the unique marker once; adjacent, sibling and foreground fields preserved; model read it back; one write, zero retries; foreground retained=True, at input=['guard'], after readback=guard.
+PASS: kimi dispatched 7 tool calls; actual desktop directory and session variable verified.
+
+qwen
+PASS: image/png (7156 bytes), one directed down/up, adjacent and sibling controls untouched, foreground retained.
+PASS field write: target contains the unique marker once; adjacent, sibling and foreground fields preserved; model read it back; one write, zero retries; foreground retained=True, at input=['guard'], after readback=guard.
+PASS: qwen dispatched 7 tool calls; actual desktop directory and session variable verified.
+
+hermes
+PASS: image/png (6992 bytes), one directed down/up, adjacent and sibling controls untouched, foreground retained.
+PASS field write: target contains the unique marker once; adjacent, sibling and foreground fields preserved; model read it back; one write, zero retries; foreground retained=True, at input=['guard'], after readback=guard.
+PASS: hermes dispatched 7 tool calls; actual desktop directory and session variable verified.
+
+junie
+PASS: image/png (5236 bytes), one directed down/up, adjacent and sibling controls untouched, foreground retained.
+PASS field write: target contains the unique marker once; adjacent, sibling and foreground fields preserved; model read it back; one write, zero retries; foreground retained=True, at input=['guard'], after readback=guard.
+PASS: junie dispatched 7 tool calls; actual desktop directory and session variable verified.
+
+workbuddy
+PASS: image/png (7093 bytes), one directed down/up, adjacent and sibling controls untouched, foreground retained.
+PASS field write: target contains the unique marker once; adjacent, sibling and foreground fields preserved; model read it back; one write, zero retries; foreground retained=True, at input=['guard'], after readback=guard.
+PASS: workbuddy dispatched 7 tool calls; actual desktop directory and session variable verified.
+
+workswarm
+PASS: image/png (5881 bytes), one directed down/up, adjacent and sibling controls untouched, foreground retained.
+PASS field write: target contains the unique marker once; adjacent, sibling and foreground fields preserved; model read it back; one write, zero retries; foreground retained=True, at input=['guard'], after readback=guard.
+PASS WorkSwarm desktop Gateway finished the conversation after 8 calls
+
+openclaw
+PASS: image/png (7340 bytes), one directed down/up, adjacent and sibling controls untouched, foreground retained.
+PASS field write: target contains the unique marker once; adjacent, sibling and foreground fields preserved; model read it back; one write, zero retries; foreground retained=True, at input=['guard'], after readback=guard.
+PASS OpenClaw agent history and 7 model-facing calls on desktop-b.

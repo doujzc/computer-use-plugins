@@ -9,6 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
+from field_write import check as check_field_write
 from macos_window import check as macos_window
 from model_endpoint import Model
 from stdio import Client
@@ -149,6 +150,8 @@ async def verify(program, archive, fixture, windows):
                 await windows_window(lambda: nullcontext(model))
             elif fixture:
                 await macos_window(fixture, lambda: nullcontext(model))
+            if fixture or windows:
+                await check_field_write(model)
             model.finish()
             await rpc.request("session/wait", {"sessionId": rpc.id})
             print(f"PASS released DSH plugin; {model.count} calls in one conversation")

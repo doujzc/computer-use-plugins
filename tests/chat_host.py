@@ -10,6 +10,7 @@ from contextlib import nullcontext
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from field_write import check as check_field_write
 from host_image_files import NativeReader
 from macos_window import check as macos_window
 from model_endpoint import Model
@@ -397,6 +398,8 @@ startup_wait_ms = 60000
                         await macos_window(fixture, lambda: nullcontext(client))
                     if windows:
                         await windows_window(lambda: nullcontext(client))
+                    if fixture or windows:
+                        await check_field_write(client)
                     model.finish(verified=True)
                     if await asyncio.wait_for(child.wait(), 25):
                         raise RuntimeError(

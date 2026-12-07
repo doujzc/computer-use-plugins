@@ -12,6 +12,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
+from field_write import check as check_field_write
 from macos_window import check as check_macos
 from model_endpoint import blocks
 from windows_window import check as check_windows
@@ -297,6 +298,8 @@ stream_max_retries = 1
                 await check_macos(args.macos_fixture, lambda: nullcontext(provider))
             elif args.windows_fixture:
                 await check_windows(lambda: nullcontext(provider))
+            if args.macos_fixture or args.windows_fixture:
+                await check_field_write(provider)
             provider.calls.put(None)
             if await asyncio.wait_for(child.wait(), 40):
                 raise RuntimeError("Codex exited with failure")
