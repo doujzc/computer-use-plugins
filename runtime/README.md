@@ -6,6 +6,12 @@
 
 ## 安装与启动
 
+宿主也可以直接启动随插件固定的 [desktop.py](desktop.py)。有 uv 的机器首次启动会自动准备 CPython 3.12、对应系统的 wheel 和 MCP 依赖。wheel 的 URL 与 SHA-256 固定在脚本里。每个 stdio 连接独占一个 SDK 会话。宿主声明 MCP Apps 能力时，工具会同时提供上游的预览资源。
+
+```sh
+uv run --no-config --no-project --script runtime/desktop.py
+```
+
 当前构建使用 **CPython 3.12**。macOS 选择 `macosx_14_0_arm64.whl`，Windows 选择 `win_amd64.whl`。在插件自己的 Python 环境安装对应 wheel 并启用 MCP 依赖。下面的文件名应换成实际下载文件。
 
 ```sh
@@ -18,6 +24,8 @@ computer-use-mcp
 ### macOS 权限
 
 标准 wheel 包含上游的 `Jiuwen CUA.app`。个人分发构建使用 ad hoc 签名，辅助功能与屏幕录制按实际运行的应用授权。
+
+常规插件的 `desktop.py` 在 macOS 使用父进程驱动。它在自己的 Python 环境安装配套 wheel，并将权限归属留给启动它的宿主。在「系统设置 → 隐私与安全性」为实际启动工具的宿主授予辅助功能与屏幕录制。配套 wheel 由 [package_parent.py](package_parent.py) 从同一共享 Release 的父进程归档重新封装，保留原始驱动、源码布局标记和许可。
 
 需要继承宿主权限时，使用同一 Release 的 wheel 和 `macos-parent-*.tar.gz`。在一个新的、插件独占的目录执行以下命令，第一行创建专用 Python 环境。将两个文件名替换为下载文件的路径。
 
