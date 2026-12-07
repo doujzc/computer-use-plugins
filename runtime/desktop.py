@@ -13,6 +13,52 @@ import platform
 import sys
 
 
+def run_adapter(mode, argv):
+    import argparse
+    import asyncio
+    import signal
+
+    from computer_use_mcp.server import ComputerUseServer
+
+    parser = argparse.ArgumentParser(
+        description="Run the SDK with a host presentation adapter"
+    )
+    if mode == "local-image-reader":
+        parser.add_argument("reader", choices=["read_files", "read_file"])
+    parser.add_argument(
+        "--allow-global-input", action=argparse.BooleanOptionalAction, default=True
+    )
+    args = parser.parse_args(argv)
+
+    async def serve():
+        host = ComputerUseServer(allow_global_input=args.allow_global_input)
+        images = None
+        if mode == "local-image-reader":
+            import host_images
+
+            images = host_images.configure(host, args.reader)
+        else:
+            import host_preview
+
+            host_preview.configure(host)
+        loop, task = asyncio.get_running_loop(), asyncio.current_task()
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            try:
+                loop.add_signal_handler(sig, task.cancel)
+            except (NotImplementedError, RuntimeError):
+                pass
+        try:
+            await host.run()
+        finally:
+            if images is not None:
+                images.clear()
+
+    try:
+        asyncio.run(serve())
+    except asyncio.CancelledError:
+        pass
+
+
 def main():
     machine = platform.machine().lower()
     if sys.platform == "darwin" and machine == "arm64":
@@ -24,10 +70,8 @@ def main():
             "openJiuwen Computer Use requires macOS on Apple Silicon or Windows x64."
         )
 
-    if sys.argv[1:2] == ["local-image-reader"]:
-        from host_images import main as run_reader
-
-        return run_reader(sys.argv[2:])
+    if len(sys.argv) > 1 and sys.argv[1] in {"local-image-reader", "mcp-app-view"}:
+        return run_adapter(sys.argv[1], sys.argv[2:])
 
     from computer_use_mcp.server import cli
 

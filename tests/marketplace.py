@@ -23,6 +23,14 @@ def check():
         uv.write_bytes(b"contained launcher fixture")
         script = installed / "desktop.py"
         wrapped = render(installed / "config", str(uv), str(script))
+        web = json.loads((installed / "config/workbuddy-web.json").read_bytes())[
+            "mcpServers"
+        ][NAME]
+        standard = wrapped["mcpServers"][NAME]
+        assert web["command"] == standard["command"] and web["args"] == [
+            *standard["args"],
+            "mcp-app-view",
+        ]
         cline = json.loads((installed / "config/cline.json").read_bytes())[
             "mcpServers"
         ][NAME]

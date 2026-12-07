@@ -7,6 +7,7 @@
 import argparse
 import asyncio
 import json
+from functools import partial
 from pathlib import Path
 
 from playwright.async_api import async_playwright
@@ -34,31 +35,50 @@ addEventListener("message", ({data, source}) => {
 </script>"""
 
 
-async def verify(config, chrome):
-    server = json.loads(config.read_bytes())["servers"]["openjiuwen-computer-use"]
-    async with connect([server["command"], *server["args"]], preview=True) as client:
+async def serve_html(content, route):
+    await route.fulfill(body=content, content_type="text/html")
+
+
+async def view_from(config, preview):
+    servers = json.loads(config.read_bytes())
+    server = servers.get("servers", servers.get("mcpServers"))[
+        "openjiuwen-computer-use"
+    ]
+    async with connect([server["command"], *server["args"]], preview=preview) as client:
         tools = (await client.request("tools/list"))["tools"]
         tool = next(t for t in tools if t["name"] == "computer_use")
         uri = tool["_meta"]["ui"]["resourceUri"]
         view = (await client.request("resources/read", {"uri": uri}))["contents"][0]
         assert view["mimeType"] == "text/html;profile=mcp-app"
+        assert all(
+            "ui" not in t.get("_meta", {}) for t in tools if t["name"] != "computer_use"
+        )
+        return view["text"]
 
+
+async def verify(config, chrome):
+    standard = await view_from(config, preview=True)
+    web = await view_from(config.with_name("workbuddy-web.json"), preview=False)
     async with async_playwright() as playwright:
         browser = await playwright.chromium.launch(channel=chrome)
-        for modes, expected in [
-            (["inline"], []),
-            (["inline", "fullscreen"], ["fullscreen"]),
-            (["inline", "fullscreen", "pip"], ["pip"]),
+        for view, modes, expected in [
+            (standard, ["inline"], []),
+            (standard, ["inline", "fullscreen"], ["fullscreen"]),
+            (standard, ["inline", "fullscreen", "pip"], ["pip"]),
+            (web, None, ["pip"]),
+            (web, [], []),
+            (web, ["inline", "fullscreen"], []),
+            (web, ["inline", "pip"], ["pip"]),
         ]:
             async with await browser.new_context() as context:
                 page = await context.new_page()
                 await page.route(
                     "http://localhost/host",
-                    lambda r: r.fulfill(body=HOST, content_type="text/html"),
+                    partial(serve_html, HOST),
                 )
                 await page.route(
                     "http://localhost/view",
-                    lambda r: r.fulfill(body=view["text"], content_type="text/html"),
+                    partial(serve_html, view),
                 )
                 await page.goto("http://localhost/host")
                 await page.evaluate(

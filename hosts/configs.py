@@ -25,6 +25,10 @@ def render(directory, command, script):
     wrapped = {"mcpServers": {NAME: server}}
     write_json(directory / "mcp.json", wrapped)
     write_json(
+        directory / "workbuddy-web.json",
+        {"mcpServers": {NAME: {**server, "args": [*args, "mcp-app-view"]}}},
+    )
+    write_json(
         directory / "cline.json",
         {
             "mcpServers": {

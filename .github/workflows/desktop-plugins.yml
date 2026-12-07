@@ -2,9 +2,9 @@ name: Desktop plugin acceptance
 
 on:
   push:
-    paths: ['runtime/desktop.py', 'tests/**', 'plugins/**', 'hosts/**', 'packaging/**', '.github/workflows/desktop-plugins.yml']
+    paths: ['runtime/desktop.py', 'runtime/host_*', 'tests/**', 'plugins/**', 'hosts/**', 'packaging/**', '.github/workflows/desktop-plugins.yml']
   pull_request:
-    paths: ['runtime/desktop.py', 'tests/**', 'plugins/**', 'hosts/**', 'packaging/**', '.github/workflows/desktop-plugins.yml']
+    paths: ['runtime/desktop.py', 'runtime/host_*', 'tests/**', 'plugins/**', 'hosts/**', 'packaging/**', '.github/workflows/desktop-plugins.yml']
   workflow_dispatch:
 
 permissions:

@@ -17,7 +17,7 @@ ASSETS = {
     "uv-x86_64-pc-windows-msvc.zip": "4c4d49d8738847d9b71ba319e49a5688c93eac0fe6204b1df24e98528dddf39a",
     "LICENSE-uv": "860e3d7a86b84e6a7012c7a635fc64df475cebc6cce34dfeb73a5982ec58176c",
 }
-VERSION = "0.1.3"
+VERSION = "0.1.4"
 
 
 def asset(name, cache):
@@ -66,6 +66,8 @@ def portable(out, cache, windows):
         for path in (
             "runtime/desktop.py",
             "runtime/host_images.py",
+            "runtime/host_preview.py",
+            "runtime/host_preview.js",
             "packaging/install.py",
             "hosts/configs.py",
         ):
@@ -133,9 +135,8 @@ def mcpb(out):
         put(bundle, "manifest.json", json.dumps(manifest, indent=2))
         put(bundle, "pyproject.toml", project)
         put(bundle, "src/desktop.py", entry)
-        put(
-            bundle, "src/host_images.py", (ROOT / "runtime/host_images.py").read_bytes()
-        )
+        for name in ("host_images.py", "host_preview.py", "host_preview.js"):
+            put(bundle, "src/" + name, (ROOT / "runtime" / name).read_bytes())
         put(
             bundle,
             "README.md",
