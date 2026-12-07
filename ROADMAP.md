@@ -23,6 +23,6 @@
 | CLI 双平台已验证截图与点击 | Hermes Agent | 通过本地 stdio 配置接入，在桌面所在的机器上验证任务 | [Hermes MCP](https://github.com/NousResearch/hermes-agent/blob/main/website/docs/user-guide/features/mcp.md) |
 | 双平台 CLI 已安装，待登录 | Kiro | 以 Power 封装本地 MCP，在 IDE 和 CLI 分别核验 | [Kiro Powers](https://kiro.dev/docs/powers/create/) |
 | CLI 双平台已验收 | JetBrains Junie | 先从 Junie CLI 接入，单独记录 JetBrains IDE 入口的兼容结果 | [Junie MCP](https://junie.jetbrains.com.cn/docs/junie-cli-mcp-configuration.html) |
-| 双平台 Gateway 对话已验收 | JiuwenSwarm（WorkSwarm） | 上游 v0.2.8 已提供 `computer_use` 子 Agent。先实测现行版本的安装、桌面操作和可见反馈，按具体缺口决定补指引、适配层或向上游反馈 | [上游发行说明](https://github.com/openJiuwen-ai/jiuwenswarm/releases/tag/v0.2.8) |
+| 网页与 Gateway 对话均已双平台验收 | JiuwenSwarm（WorkSwarm） | 上游 v0.2.8 已提供 `computer_use` 子 Agent。先实测现行版本的安装、桌面操作和可见反馈，按具体缺口决定补指引、适配层或向上游反馈 | [上游发行说明](https://github.com/openJiuwen-ai/jiuwenswarm/releases/tag/v0.2.8) |
 
 首批按表中顺序推进。Cline 的上架申请可在共享安装包就绪后单独办理。后续按真实用户需求、分发渠道和持续维护成本调整。开始适配时在该行链接跟踪 Issue，发布时补安装入口和实测范围，并按[维护方案](MAINTENANCE.md)登记到首页。
