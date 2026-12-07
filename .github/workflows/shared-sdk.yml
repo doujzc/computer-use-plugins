@@ -1,0 +1,54 @@
+name: Build shared SDK
+
+on:
+  workflow_dispatch:
+    inputs:
+      sdk_commit:
+        description: Full commit from openJiuwen-ai/computer-use
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and verify ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-arm64
+            runner: macos-26
+          - platform: windows-x64
+            runner: windows-2025
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: openJiuwen-ai/computer-use
+          ref: ${{ inputs.sdk_commit }}
+          path: sdk
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install build tools
+        run: |
+          rustup toolchain install 1.85.1 --profile minimal
+          python -m pip install build
+      - name: Build and test in a fresh environment
+        env:
+          SDK_COMMIT: ${{ inputs.sdk_commit }}
+          CUA_MACOS_SIGN_IDENTITY: '-'
+        run: python runtime/build.py sdk dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: shared-sdk-${{ matrix.platform }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
