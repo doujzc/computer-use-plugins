@@ -43,6 +43,8 @@ async def composer(page):
                 or "welcome to the chatgpt" in body
                 or "best describes your work" in body
                 or "best describes your role" in body
+                or "what type of work do you do" in body
+                or "customize chatgpt to fit the way you work" in body
                 or "let’s start with" in body
             ):
                 skip = page.get_by_text(

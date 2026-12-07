@@ -11,6 +11,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from macos_window import check as macos_window
+from model_endpoint import Model
 from windows_window import check as windows_window
 
 
@@ -88,9 +89,34 @@ async def check(binary, config, windows, fixture):
         base = Path(base)
         token = uuid4().hex
         port = free_port()
+        model = Model()
         gateway_env = profile(
             base / "gateway",
             {
+                "models": {
+                    "mode": "replace",
+                    "providers": {
+                        "fixture": {
+                            "api": "openai-completions",
+                            "baseUrl": model.url + "/v1",
+                            "apiKey": "local-fixture",
+                            "models": [
+                                {
+                                    "id": "desktop-test",
+                                    "name": "Desktop acceptance",
+                                    "input": ["text", "image"],
+                                }
+                            ],
+                        }
+                    },
+                },
+                "agents": {
+                    "defaults": {
+                        "model": {"primary": "fixture/desktop-test"},
+                        "workspace": str(base / "workspace"),
+                    }
+                },
+                "tools": {"profile": "full", "toolSearch": False, "codeMode": False},
                 "gateway": {
                     "mode": "local",
                     "port": port,
@@ -211,6 +237,43 @@ async def check(binary, config, windows, fixture):
                     "import os\nnode_marker = os.environ['OPENJIUWEN_TEST_NODE']\nprint('desktop', node_marker, isinstance(computer.list_apps(), list))"
                 )
                 assert f"desktop {label} True" in result, result
+                if label == "desktop-a":
+                    session = "agent:main:desktop-" + uuid4().hex
+                    started = await rpc(
+                        "agent",
+                        {
+                            "sessionKey": session,
+                            "message": "Use openJiuwen Computer Use on desktop-a to operate the verification window.",
+                            "deliver": False,
+                            "idempotencyKey": str(uuid4()),
+                        },
+                    )
+                    assert started.get("runId"), started
+                    answer, _ = await model.execute(
+                        "import os\nmarker=42\nprint('on',os.environ['OPENJIUWEN_TEST_NODE'],isinstance(computer.list_apps(),list))"
+                    )
+                    assert "on desktop-a True" in answer, answer
+                    answer, _ = await model.execute("print('retained',marker)")
+                    assert "retained 42" in answer, answer
+                    if windows:
+                        await windows_window(lambda: nullcontext(model))
+                    if fixture:
+                        await macos_window(fixture, lambda: nullcontext(model))
+                    model.finish(verified=True)
+                    terminal = await rpc(
+                        "agent.wait", {"runId": started["runId"], "timeoutMs": 40000}
+                    )
+                    assert terminal.get("status") == "ok", terminal
+                    history = await rpc(
+                        "chat.history", {"sessionKey": session, "limit": 12}
+                    )
+                    assert "Desktop check complete." in json.dumps(history), (
+                        "Final reply missing from OpenClaw history"
+                    )
+                    print(
+                        f"PASS OpenClaw agent history and {model.count} model-facing calls on desktop-a.",
+                        flush=True,
+                    )
             await clients[0].invoke("computer_use_reset", {})
             result, _ = await clients[1].execute("print('still', node_marker)")
             assert "still desktop-b" in result, result
@@ -236,6 +299,7 @@ async def check(binary, config, windows, fixture):
                 )
             raise
         finally:
+            model.close()
             for child in reversed(children):
                 if child.returncode is None:
                     child.terminate()
