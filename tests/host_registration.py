@@ -44,29 +44,25 @@ def verify(host, binary, edition):
 
         if host == "antigravity":
             source_path = os.path.relpath(plugin, root)
-            validation = run("plugin", "validate", source_path)
-            print(validation[:1400], flush=True)
-            installed = run("plugin", "install", source_path)
-            print(installed[:1400], flush=True)
-            listed = run("plugin", "list")
-            assert NAME in listed and "MCP" in (installed + validation), listed
-            config = root / ".agents" / "plugins" / NAME / "mcp_config.json"
-            if config.is_file():
-                assert (
-                    json.loads(config.read_bytes())["mcpServers"]["desktop"] == expected
-                )
+            run("plugin", "validate", source_path)
+            run("plugin", "install", source_path)
+            entries = json.loads(run("plugin", "list", "--json"))
+            (entry,) = [item for item in entries if item["name"] == NAME]
+            assert entry["enabled"] and entry["mcpServers"] == ["desktop"], entry
+            registered = Path(entry["path"]) / "mcp_config.json"
+            assert (
+                json.loads(registered.read_bytes())["mcpServers"]["desktop"] == expected
+            )
         elif host == "kiro":
             installed = run("powers", "install", str(plugin))
             assert NAME in installed, installed
-            manifests = [p for p in profile.rglob("POWER.md") if NAME in str(p.parent)]
-            configs = [p for p in profile.rglob("*mcp.json") if NAME in str(p.parent)]
-            assert manifests and configs, [
-                str(p.relative_to(profile)) for p in profile.rglob("*")
-            ][:65]
-            assert any(
-                "computer_use" in p.read_text(encoding="utf-8")
-                or NAME in p.read_text(encoding="utf-8")
-                for p in configs
+            managed = profile / "powers/installed" / NAME
+            assert json.loads((managed / "plugin.json").read_bytes())["name"] == NAME
+            assert (managed / "mcp.json").read_bytes() == (
+                plugin / "mcp.json"
+            ).read_bytes()
+            assert NAME in (profile / "powers/installed.json").read_text(
+                encoding="utf-8"
             )
         else:
             run(
