@@ -10,7 +10,7 @@
 | Claude Code | 执行 `claude plugin marketplace add "<marketplace目录>"`，再执行 `claude plugin install openjiuwen-computer-use@desktop-plugins`。在已信任的工作区启动会话。[官方文档](https://code.claude.com/docs/en/plugins/manifest-reference) |
 | Copilot CLI | 执行 `copilot plugin marketplace add "<marketplace目录>"` 和 `copilot plugin install openjiuwen-computer-use@desktop-plugins`，用 `copilot mcp list` 核对来源为 Plugin。[官方文档](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference) |
 | GitHub Copilot in VS Code | 点击安装页的 VS Code，确认服务器后在本地窗口的 Chat 工具列表中启用。手工配置使用 `vscode.json`。[官方文档](https://code.visualstudio.com/api/extension-guides/ai/mcp) |
-| Cursor | 点击安装页的 Cursor，在 MCP 面板启用服务。支持插件的版本也可以加载 `marketplace/plugins/openjiuwen-computer-use`。[官方文档](https://cursor.com/docs/reference/plugins) |
+| Cursor | 点击安装页的 **Cursor**，在编辑器确认安装并启用服务。CLI 用户也可将安装器生成的 `config/mcp.json` 中的服务合并到项目的 `.cursor/mcp.json`，运行 `agent mcp enable openjiuwen-computer-use`，再用 `agent mcp list-tools openjiuwen-computer-use` 核对工具名。[双平台验收](VERIFICATION.md#安装协议与待验入口) |
 | Google Antigravity | 执行 `agy plugin install "<marketplace目录>/plugins/openjiuwen-computer-use"`，在新会话的 `/mcp` 或桌面 Customizations 确认工具。CLI 可在 `modelProvider` 为 `gemini` 时通过 `GOOGLE_GEMINI_BASE_URL` 指向自选的 Gemini 兼容端点。IDE 也可将标准 `mcp.json` 的服务项导入 MCP 配置。[官方文档](https://antigravity.google/docs/build-plugins/) |
 | Claude Desktop / Cowork，使用 Claude 账号登录 | 在 Settings → Desktop app，点击 Extensions 旁的 Manage。打开 Advanced settings → Install Extension…，选择发行页的 `.mcpb`。旧版从 Settings → Extensions 进入。它使用宿主管理的 uv。[桌面扩展安装](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop) |
 | Claude Desktop / Cowork，使用自管推理网关 | 安装对应系统的 ZIP。若管理员允许本地服务，在 Settings → Developer → Edit Config 中合并安装器生成的 `config/mcp.json`；开启桌面扩展的设备从 Settings → Desktop app → Manage → Local MCP servers 进入。管理员统一配置时，在 Connectors 增加名为 `openjiuwen-computer-use` 的 **Local command (stdio)**，从同一文件复制 `command` 和每个 `args` 项，重启应用。[本地服务与托管连接器](https://claude.com/docs/third-party/claude-desktop/extensions) |
@@ -30,6 +30,8 @@
 | DSH | 从普通版发行页下载 `.tgz`，在 DSH 的插件管理中安装并打开新对话。开发版和普通版在同一配置中选择一个提供工具。[DSH 普通版 0.6.0](https://github.com/doujzc/dsh-computer-use-openjiuwen/releases/tag/v0.6.0) |
 
 已安装 uv 的用户可在支持 Git 市场的宿主把上表的本地 marketplace 目录替换为 `doujzc/computer-use-plugins`。Git 版本使用固定提交的启动脚本。首次获取 SDK 需要联网。
+
+Cursor 编辑器也能直接加载发行包里的本地插件。把安装目录中 `marketplace/plugins/openjiuwen-computer-use` 整个文件夹复制到 macOS 的 `~/.cursor/plugins/local/` 或 Windows 的 `%USERPROFILE%\.cursor\plugins\local\`，保留隐藏文件。重启编辑器或运行 **Developer: Reload Window**，在 **Customize** 中查看服务。企业账户需管理员启用 **Allow local plugin imports**。[官方本地插件说明](https://docs.grok.com/build/agents-window/plugins#test-plugins-locally)
 
 Claude Desktop 自管网关需要提供实际可调用的 Claude 模型路由。如果连接器已有工具、提交任务却提示没有可用模型，在 Help → Troubleshooting → Generate Diagnostic Report 选择 **Export to file**。`managed-config.txt` 会列出被移除的模型及原因，`model-selection.txt` 中的 `Models offered` 是客户端实际提供的模型数。[官方排查说明](https://claude.com/docs/third-party/claude-desktop/installation#troubleshooting) · [网关要求](https://claude.com/docs/third-party/claude-desktop/gateway)
 
