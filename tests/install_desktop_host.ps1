@@ -44,7 +44,35 @@ if ($IsWindows) {
     $binaryName = 'codebuddy-lite-wb.mjs'
 }
 $binaries = @(Get-ChildItem -Path $Destination -Recurse -File -Filter $binaryName |
-    Where-Object { $_.FullName -match '[/\\](backend|cli[/\\]dist)[/\\]' })
+    Where-Object { $Name -eq 'workbuddy' -or $_.Directory.Name -eq 'backend' })
+if ($IsWindows -and $Name -eq 'workbuddy' -and $binaries.Count -eq 0) {
+    $roots = @($Destination)
+    $entries = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',
+        'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
+        Where-Object { $_.DisplayName -match 'WorkBuddy' }
+    foreach ($entry in $entries) {
+        if ($entry.InstallLocation -and (Test-Path -LiteralPath $entry.InstallLocation)) {
+            $roots += $entry.InstallLocation
+        }
+    }
+    $files = @(Get-ChildItem -LiteralPath ($roots | Select-Object -Unique) -Recurse -File)
+    $binaries = @($files | Where-Object Name -eq $binaryName)
+    if ($binaries.Count -eq 0) {
+        $candidates = @($files | Where-Object { $_.Name -match '^(codebuddy|workbuddy).*(\.exe|\.mjs|\.cjs|\.js)$|\.asar$' })
+        foreach ($item in ($candidates | Select-Object -First 45)) { Write-Host $item.FullName }
+        foreach ($asar in ($candidates | Where-Object Extension -eq '.asar')) {
+            $entries = @(& npx --yes '@electron/asar@4.0.1' list $asar.FullName |
+                Where-Object { $_ -match '[/\\]codebuddy-lite-wb\.mjs$' })
+            if ($LASTEXITCODE -ne 0) { throw "Could not inspect $($asar.FullName)" }
+            if ($entries.Count -ne 1) { continue }
+            $expanded = Join-Path $env:RUNNER_TEMP 'workbuddy-archive'
+            & npx --yes '@electron/asar@4.0.1' extract $asar.FullName $expanded
+            if ($LASTEXITCODE -ne 0) { throw "Could not extract $($asar.FullName)" }
+            $binaries = @(Get-Item (Join-Path $expanded ($entries[0].TrimStart('\','/'))))
+            break
+        }
+    }
+}
 if ($binaries.Count -ne 1) { throw "Expected one bundled $binaryName, found $($binaries.Count)" }
 Write-Host "Using $($binaries[0].FullName)"
 $binaries[0].FullName
