@@ -3,6 +3,7 @@
 import asyncio
 import re
 
+from playwright.async_api import TimeoutError as PlaywrightTimeout
 from playwright.async_api import async_playwright
 
 
@@ -14,11 +15,15 @@ async def register(page, config, landing_page):
     await editor.wait_for(timeout=45_000)
     skip = page.get_by_role("button", name=re.compile(r"^(跳过|Skip)$", re.I))
 
-    # The first-run tour can appear while the packaged agent starts.
-    async def dismiss_tour():
+    # A late tour click dismisses the connector picker. Finish the first-run tour
+    # before opening any menus. Some editions do not show it.
+    try:
+        await skip.wait_for(timeout=40_000)
+    except PlaywrightTimeout:
+        pass
+    else:
         await skip.click()
-
-    await page.add_locator_handler(skip, dismiss_tour)
+        await skip.wait_for(state="hidden")
     await page.get_by_role(
         "button", name=re.compile(r"^(扩展|Extensions)$", re.I)
     ).click()
