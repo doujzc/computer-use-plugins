@@ -1,4 +1,4 @@
-name: Desktop editor installation links
+name: Desktop editor installation
 on: workflow_dispatch
 permissions:
   contents: read
@@ -7,6 +7,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        host: [cursor, trae]
+        route: [mcp-link, local-plugin]
+        exclude:
+          - {host: trae, route: local-plugin}
         include:
           - host: trae
             file: TRAE CN.exe
@@ -16,6 +20,7 @@ jobs:
             file: Cursor.exe
             url: https://downloads.cursor.com/production/b4e9523beb0e43cb5d43c9f131b378ae54351879/win32/x64/user-setup/CursorUserSetup-x64-3.33.17.exe
             digest: B1FB8C14736F0B608485A37FDF6763DFBF89CC481DCB3F031BCBF412A357289F
+    name: ${{ matrix.host }} / ${{ matrix.route }}
     runs-on: windows-2025
     timeout-minutes: 12
     env:
@@ -27,10 +32,11 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - name: Import the released MCP link into the official desktop editor
+      - name: Verify the released plugin in the official desktop editor
         shell: pwsh
         env:
           EDITOR: ${{ matrix.host }}
+          ROUTE: ${{ matrix.route }}
           EDITOR_FILE: ${{ matrix.file }}
           DOWNLOAD: ${{ matrix.url }}
           DIGEST: ${{ matrix.digest }}
@@ -45,6 +51,11 @@ jobs:
           if ($setup.ExitCode) { throw "Installer exited $($setup.ExitCode)" }
           $bin = Get-ChildItem -Path $dest -Recurse -File -Filter $env:EDITOR_FILE | Sort-Object { $_.FullName.Length } | Select-Object -First 1
           if (-not $bin) { throw "Missing $env:EDITOR_FILE. Executables: $((Get-ChildItem $dest -Filter '*.exe').Name)" }
-          $options = @()
-          if ($env:EDITOR -eq 'trae') { $options += '--inspect-chat' }
-          python tests/editor_install_link.py $env:EDITOR $bin.FullName "$kit/config" @options
+          if ($env:ROUTE -eq 'local-plugin') {
+            python tests/cursor_local_plugin.py $bin.FullName $kit
+          } else {
+            $options = @()
+            if ($env:EDITOR -eq 'trae') { $options += '--inspect-chat' }
+            python tests/editor_install_link.py $env:EDITOR $bin.FullName "$kit/config" @options
+          }
+          exit $LASTEXITCODE

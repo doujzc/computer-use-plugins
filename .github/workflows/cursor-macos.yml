@@ -1,4 +1,4 @@
-name: Cursor macOS installation link
+name: Cursor macOS installation
 on:
   workflow_dispatch:
     inputs:
@@ -10,6 +10,11 @@ permissions:
   contents: read
 jobs:
   import:
+    name: ${{ matrix.route }}
+    strategy:
+      fail-fast: false
+      matrix:
+        route: [mcp-link, local-plugin]
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 12
     steps:
@@ -20,7 +25,9 @@ jobs:
         with:
           python-version: '3.12'
       - run: python tests/test_editor_shutdown.py
-      - name: Import the portable configuration into the signed macOS editor
+      - name: Verify the released plugin in the signed macOS editor
+        env:
+          ROUTE: ${{ matrix.route }}
         shell: bash
         run: |
           set -euo pipefail
@@ -37,7 +44,13 @@ jobs:
           installed="$HOME/Applications/$(basename "$bundle")"
           ditto "$bundle" "$installed"
           codesign --verify --strict "$installed"
-          python "$GITHUB_WORKSPACE/packaging/build.py" dist --asset-cache assets
-          unzip -q dist/openjiuwen-desktop-macos-arm64-*.zip -d kit
+          asset=openjiuwen-desktop-macos-arm64-0.1.5.zip
+          curl -fsSL --retry 2 -O "https://github.com/doujzc/computer-use-plugins/releases/download/desktop-plugins-v0.1.5/$asset"
+          echo "4c9b8dcebd989a698071ca745fd5e57049e3802cafb0a554bfb43dbfdbf1fab2  $asset" | shasum -a 256 -c -
+          unzip -q "$asset" -d kit
           kit/uv run --no-config --no-project --script kit/install.py --prefix "$RUNNER_TEMP/Desktop Plugins"
-          python "$GITHUB_WORKSPACE/tests/editor_install_link.py" cursor "$installed" "$RUNNER_TEMP/Desktop Plugins/"*/config
+          if [[ "$ROUTE" == local-plugin ]]; then
+            python "$GITHUB_WORKSPACE/tests/cursor_local_plugin.py" "$installed" "$RUNNER_TEMP/Desktop Plugins/0.1.5"
+          else
+            python "$GITHUB_WORKSPACE/tests/editor_install_link.py" cursor "$installed" "$RUNNER_TEMP/Desktop Plugins/0.1.5/config"
+          fi
