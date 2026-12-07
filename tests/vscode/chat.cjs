@@ -4,6 +4,11 @@ const path = require('node:path')
 const vscode = require('vscode')
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms))
+async function write(root, name, value) {
+  const file = path.join(root, name)
+  await fs.writeFile(file + '.tmp', value)
+  await fs.rename(file + '.tmp', file)
+}
 exports.run = async () => {
   const root = process.env.OPENJIUWEN_ACCEPTANCE_DIRECTORY
   try {
@@ -21,7 +26,7 @@ exports.run = async () => {
     }
     if (tools.length !== 1 || models.length !== 1) throw Error(`Registered ${tools.length} test tools and ${models.length} loopback models`)
     const selected = models[0]
-    await fs.writeFile(path.join(root, 'provider.json'), JSON.stringify({model: selected.id, tool: tools[0].name, extension: extension.packageJSON.version}))
+    await write(root, 'provider.json', JSON.stringify({model: selected.id, tool: tools[0].name, extension: extension.packageJSON.version}))
     await vscode.commands.executeCommand('workbench.action.chat.open', {
       mode: 'agent', query: process.env.OPENJIUWEN_ACCEPTANCE_PROMPT,
       toolIds: [tools[0].name], modelSelector: {vendor: selected.vendor, id: selected.id},
@@ -33,7 +38,7 @@ exports.run = async () => {
     }
     throw Error('Chat verification did not finish')
   } catch (error) {
-    await fs.writeFile(path.join(root, 'error.txt'), String(error))
+    await write(root, 'error.txt', error?.stack || String(error) || 'The GitHub Copilot Chat extension failed to activate')
     throw error
   }
 }

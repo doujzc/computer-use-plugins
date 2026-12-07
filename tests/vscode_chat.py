@@ -68,6 +68,26 @@ async def verify(binary, config):
             OPENJIUWEN_ACCEPTANCE_DIRECTORY=tmp,
             OPENJIUWEN_ACCEPTANCE_PROMPT=PROMPT,
         )
+        # The official portable editor can ship Copilot as a lazily installed extension.
+        candidates = [
+            p
+            for glob in ("resources/app/out/cli.js", "*/resources/app/out/cli.js")
+            for p in binary.parent.glob(glob)
+        ]
+        (cli,) = candidates
+        installer = await asyncio.create_subprocess_exec(
+            str(binary),
+            str(cli),
+            f"--user-data-dir={user.parent}",
+            f"--extensions-dir={root / 'extensions'}",
+            "--install-extension",
+            "GitHub.copilot-chat",
+            env=dict(env, ELECTRON_RUN_AS_NODE="1"),
+        )
+        if await asyncio.wait_for(installer.wait(), 100):
+            raise RuntimeError(
+                "VS Code could not install GitHub Copilot Chat from its marketplace"
+            )
         child = await asyncio.create_subprocess_exec(
             str(binary),
             f"--user-data-dir={user.parent}",
