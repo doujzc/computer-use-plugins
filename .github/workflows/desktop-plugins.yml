@@ -6,9 +6,15 @@ on:
   pull_request:
     paths: ['runtime/desktop.py', 'runtime/host_*', 'tests/stdio.py', 'tests/marketplace.py', 'tests/host_image_files.py', 'tests/windows_window.py', 'tests/desktop-form.ps1', 'plugins/**', 'hosts/configs.py', 'packaging/**', '.github/workflows/desktop-plugins.yml']
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Platform to verify
+        type: choice
+        options: [both, macos-26, macos-15, windows-2025]
+        default: both
 
 concurrency:
-  group: desktop-plugin-acceptance-${{ github.ref }}
+  group: desktop-plugin-acceptance-${{ github.ref }}-${{ inputs.runner || 'both' }}
   cancel-in-progress: true
 
 permissions:
@@ -19,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, windows-2025]
+        os: ${{ fromJSON((!inputs.runner || inputs.runner == 'both') && '["macos-26","windows-2025"]' || format('["{0}"]', inputs.runner)) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:

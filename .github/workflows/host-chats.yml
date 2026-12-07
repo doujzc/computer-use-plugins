@@ -2,13 +2,24 @@ name: Real agent host conversations
 
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Platform to verify
+        type: choice
+        options: [both, macos-26, macos-15, windows-2025]
+        default: both
+      host:
+        description: Agent to verify
+        type: choice
+        options: [all, codex, claude, copilot, opencode, kimi, qwen]
+        default: all
   push:
     paths: ['plugins/**', 'tests/*host.py', 'tests/model_endpoint.py', 'tests/*window.py', '.github/workflows/host-chats.yml']
   pull_request:
     paths: ['plugins/**', 'tests/*host.py', 'tests/model_endpoint.py', 'tests/*window.py', '.github/workflows/host-chats.yml']
 
 concurrency:
-  group: host-chats-${{ github.ref }}
+  group: host-chats-${{ github.ref }}-${{ inputs.runner || 'both' }}-${{ inputs.host || 'all' }}
   cancel-in-progress: true
 
 permissions:
@@ -18,24 +29,20 @@ jobs:
   chat:
     env:
       PYTHONUTF8: '1'
+      HOST_PACKAGES: |
+        {
+          "codex": "@openai/codex@0.174.0",
+          "claude": "@anthropic-ai/claude-code@2.1.337",
+          "copilot": "@github/copilot@1.0.121",
+          "opencode": "opencode-ai@1.19.6",
+          "qwen": "@qwen-code/qwen-code@0.29.5",
+          "kimi": "@moonshot-ai/kimi-code@2.9.1"
+        }
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, windows-2025]
-        host: [codex, claude, copilot, opencode, kimi, qwen]
-        include:
-          - host: codex
-            package: '@openai/codex@0.174.0'
-          - host: claude
-            package: '@anthropic-ai/claude-code@2.1.337'
-          - host: copilot
-            package: '@github/copilot@1.0.121'
-          - host: opencode
-            package: 'opencode-ai@1.19.6'
-          - host: qwen
-            package: '@qwen-code/qwen-code@0.29.5'
-          - host: kimi
-            package: '@moonshot-ai/kimi-code@2.9.1'
+        os: ${{ fromJSON((!inputs.runner || inputs.runner == 'both') && '["macos-26","windows-2025"]' || format('["{0}"]', inputs.runner)) }}
+        host: ${{ fromJSON((!inputs.host || inputs.host == 'all') && '["codex","claude","copilot","opencode","kimi","qwen"]' || format('["{0}"]', inputs.host)) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -50,5 +57,5 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install uv==0.12.5
       - name: Install the published agent
-        run: npm install --prefix .host --no-audit --no-fund ${{ matrix.package }}
+        run: npm install --prefix .host --no-audit --no-fund ${{ fromJSON(env.HOST_PACKAGES)[matrix.host] }}
       - run: python tests/ci_host.py ${{ matrix.host }} .host/node_modules
