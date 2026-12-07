@@ -42,7 +42,7 @@ jobs:
             if ((Get-FileHash $bin -Algorithm SHA512).Hash -ne 'e1fed5a7e87a1235822a3714f898481bffa0597be98fa72bc6b1fce7e31930daf1b0d47c1d6ba949202d8853862551b3c9ab382d7c935a7af0e1d0bbc646f2e5') { throw 'Antigravity digest mismatch' }
           } elseif ($env:TEST_HOST -eq 'kiro') {
             $msi = Join-Path $tmp 'kiro.msi'
-            Invoke-WebRequest 'https://prod.download.cli.kiro.dev/3.8.2/kiro-cli-x86_64-pc-windows-msvc.msi' -OutFile $msi
+            Invoke-WebRequest 'https://prod.download.cli.kiro.dev/stable/3.8.2/kiro-cli-x86_64-pc-windows-msvc.msi' -OutFile $msi
             if ((Get-FileHash $msi).Hash -ne 'e88412279d3f0e27252b09a5eb47cc920ab8a4806e956ced22e59b3ef8e0832e') { throw 'Kiro digest mismatch' }
             $stage = Join-Path $tmp 'kiro-extracted'
             $job = Start-Process msiexec.exe -ArgumentList "/a `"$msi`" /qn TARGETDIR=`"$stage`"" -PassThru -Wait

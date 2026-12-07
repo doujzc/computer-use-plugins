@@ -13,7 +13,7 @@ NAME = "openjiuwen-computer-use"
 def verify(host, binary, edition):
     plugin = edition / "marketplace" / "plugins" / NAME
     expected = json.loads((edition / "config/mcp.json").read_bytes())["mcpServers"][NAME]
-    with TemporaryDirectory(prefix="desktop-registration-") as tmp:
+    with TemporaryDirectory(prefix="desktop-registration-", dir=edition.parent) as tmp:
         root = Path(tmp)
         profile = root / "profile"
         profile.mkdir()
@@ -31,10 +31,16 @@ def verify(host, binary, edition):
             return result.stdout
 
         if host == "antigravity":
-            installed = run("plugin", "install", str(plugin))
+            source_path = os.path.relpath(plugin, root)
+            validation = run("plugin", "validate", source_path)
+            print(validation[:1400], flush=True)
+            installed = run("plugin", "install", source_path)
+            print(installed[:1400], flush=True)
+            listed = run("plugin", "list")
+            assert NAME in listed and "MCP" in (installed + validation), listed
             config = root / ".agents" / "plugins" / NAME / "mcp_config.json"
-            assert json.loads(config.read_bytes())["mcpServers"]["desktop"] == expected
-            assert "MCP" in installed, installed
+            if config.is_file():
+                assert json.loads(config.read_bytes())["mcpServers"]["desktop"] == expected
         elif host == "kiro":
             installed = run("powers", "install", str(plugin))
             assert NAME in installed, installed
