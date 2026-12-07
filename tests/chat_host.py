@@ -82,7 +82,7 @@ async def verify(host, binary, market, fixture, windows):
                 ]
             elif host == "kimi":
                 env.update(KIMI_CODE_HOME=str(profile), KIMI_CODE_NO_TELEMETRY="1")
-                server = Path(market) / "plugins" / NAME / "mcp.json"
+                server = Path(market) / "plugins" / NAME / ".mcp.json"
                 (profile / "mcp.json").write_bytes(server.read_bytes())
                 (profile / "config.toml").write_text(
                     f'''default_model = "acceptance"
@@ -105,10 +105,12 @@ startup_wait_ms = 60000
                 args = ["--model", "acceptance", "-p", PROMPT]
             elif host == "qwen":
                 env.update(
-                    QWEN_CLI_HOME=str(profile),
-                    QWEN_CONFIG_DIR=str(profile / ".qwen"),
-                    QWEN_USER_CONFIG_DIR=str(profile / ".qwen"),
+                    QWEN_HOME=str(profile),
+                    QWEN_CODE_LEGACY_MCP_BLOCKING="1",
                     OPENAI_API_KEY="local-fixture",
+                )
+                (profile / "trustedFolders.json").write_text(
+                    json.dumps({str(work.resolve()): "TRUST_FOLDER"})
                 )
                 source = Path(market) / "plugins" / NAME
                 commands = [
@@ -139,14 +141,60 @@ startup_wait_ms = 60000
                     "-p",
                     PROMPT,
                 ]
+            elif host == "cline":
+                config = profile / "mcp.json"
+                env.update(CLINE_MCP_SETTINGS_PATH=str(config))
+                server = json.loads(
+                    (Path(market) / "plugins" / NAME / ".mcp.json").read_bytes()
+                )["mcpServers"][NAME]
+                prefix = ["--config", str(profile), "--data-dir", str(profile / "data")]
+                commands = [
+                    [
+                        *prefix,
+                        "auth",
+                        "-p",
+                        "openai-compatible",
+                        "-k",
+                        "local-fixture",
+                        "-m",
+                        "gpt-4o",
+                        "-b",
+                        model.url + "/v1",
+                    ],
+                    [
+                        *prefix,
+                        "mcp",
+                        "install",
+                        NAME,
+                        "--yes",
+                        "--",
+                        server["command"],
+                        *server["args"],
+                    ],
+                ]
+                args = [
+                    *prefix,
+                    "--cwd",
+                    str(work),
+                    "--provider",
+                    "openai-compatible",
+                    "--model",
+                    "gpt-4o",
+                    "--timeout",
+                    "100",
+                    "--json",
+                    PROMPT,
+                ]
             elif host == "workbuddy":
                 env.update(
                     CODEBUDDY_CONFIG_DIR=str(profile),
                     CODEBUDDY_BASE_URL=model.url,
                     CODEBUDDY_MODEL="claude-sonnet-4-6",
+                    CODEBUDDY_DEFER_TOOL_LOADING="false",
+                    CODEBUDDY_FIRST_RUN_MCP_PREWAIT_TIMEOUT_MS="25000",
                     CODEBUDDY_API_KEY="local-fixture",
                 )
-                config_path = str(Path(market) / "plugins" / NAME / "mcp.json")
+                config_path = str(Path(market) / "plugins" / NAME / ".mcp.json")
                 commands = []
                 args = [
                     "--mcp-config",
@@ -168,7 +216,7 @@ startup_wait_ms = 60000
                     OPENCODE_CONFIG=str(work / "opencode.json"),
                 )
                 server = json.loads(
-                    (Path(market) / "plugins" / NAME / "mcp.json").read_bytes()
+                    (Path(market) / "plugins" / NAME / ".mcp.json").read_bytes()
                 )["mcpServers"][NAME]
                 config = {
                     "$schema": "https://opencode.ai/config.json",
@@ -194,6 +242,7 @@ startup_wait_ms = 60000
                         }
                     },
                     "model": "fixture/desktop-test",
+                    "snapshot": False,
                     "small_model": "fixture/desktop-test",
                     "mcp": {
                         NAME: {
@@ -212,6 +261,8 @@ startup_wait_ms = 60000
                 commands = []
                 args = [
                     "run",
+                    "--dir",
+                    str(work),
                     "--print-logs",
                     "--log-level",
                     "DEBUG",
@@ -281,7 +332,8 @@ startup_wait_ms = 60000
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "host", choices=["claude", "copilot", "opencode", "qwen", "kimi", "workbuddy"]
+        "host",
+        choices=["claude", "copilot", "opencode", "qwen", "kimi", "workbuddy", "cline"],
     )
     parser.add_argument("binary")
     parser.add_argument("marketplace")

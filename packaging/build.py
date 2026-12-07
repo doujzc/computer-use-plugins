@@ -17,7 +17,7 @@ ASSETS = {
     "uv-x86_64-pc-windows-msvc.zip": "4c4d49d8738847d9b71ba319e49a5688c93eac0fe6204b1df24e98528dddf39a",
     "LICENSE-uv": "860e3d7a86b84e6a7012c7a635fc64df475cebc6cce34dfeb73a5982ec58176c",
 }
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 
 
 def asset(name, cache):

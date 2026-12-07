@@ -44,6 +44,8 @@ class Model:
         self.last_parts = []
         self.count = 0
         self.discoveries = 0
+        self.finished = False
+        self.completed_with_tool = False
         model = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -155,13 +157,19 @@ class Model:
                                 )
                                 model.waiting = None
                                 break
-                    try:
-                        token = model.steps.get(timeout=100)
-                    except queue.Empty:
-                        token = None
+                    if not model.finished and model.waiting is None:
+                        try:
+                            token = model.steps.get(timeout=100)
+                        except queue.Empty:
+                            token = None
                 elif names:
                     model.last_tools = [
-                        n for n in names if "mcp" in n.lower() or "tool" in n.lower()
+                        n
+                        for n in names
+                        if any(
+                            k in n.lower()
+                            for k in ("mcp", "tool", "computer", "desktop", "search")
+                        )
                     ][:18]
                 args = (
                     {"title": "Verify desktop integration", "code": token}
@@ -183,7 +191,13 @@ class Model:
                         )
                         for tool in body.get("tools", [])
                     }
-                    for helper in ("WaitForMcpServers", "ToolSearch", "SearchTools"):
+                    for helper in (
+                        "WaitForMcpServers",
+                        "ToolSearch",
+                        "SearchTools",
+                        "tool_search",
+                        "search_tools",
+                    ):
                         if helper not in helpers:
                             continue
                         shape = helpers[helper].get(
@@ -199,6 +213,17 @@ class Model:
                         model.discoveries += 1
                         break
                 tool_call = bool(token or (name and not desktop))
+                if (
+                    model.finished
+                    and not model.completed_with_tool
+                    and "attempt_completion" in names
+                ):
+                    name, args, tool_call = (
+                        "attempt_completion",
+                        {"result": "Desktop check complete."},
+                        True,
+                    )
+                    model.completed_with_tool = True
                 if anthropic:
                     part = (
                         {
@@ -319,6 +344,7 @@ class Model:
         return "\n".join(b["text"] for b in result if b["type"] == "text"), result
 
     def finish(self):
+        self.finished = True
         self.steps.put(None)
 
     def close(self):

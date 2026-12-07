@@ -15,7 +15,7 @@ from pathlib import Path
 
 from configs import configure_marketplace, render
 
-EDITION = "0.1.0"
+EDITION = "0.1.1"
 
 
 def install(base):
@@ -33,7 +33,7 @@ def install(base):
             config = render(
                 content / "config", str(target / uv), str(target / "desktop.py")
             )
-            configure_marketplace(content / "marketplace", config)
+            configure_marketplace(content / "marketplace", config, content / uv)
             try:
                 content.rename(target)
             except OSError:

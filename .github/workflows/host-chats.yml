@@ -7,6 +7,10 @@ on:
   pull_request:
     paths: ['plugins/**', 'tests/*host.py', 'tests/model_endpoint.py', 'tests/*window.py', '.github/workflows/host-chats.yml']
 
+concurrency:
+  group: host-chats-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -16,7 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-26, windows-2025]
-        host: [codex, claude, copilot, opencode]
+        host: [codex, claude, copilot, opencode, kimi]
         include:
           - host: codex
             package: '@openai/codex@0.174.0'
@@ -26,6 +30,8 @@ jobs:
             package: '@github/copilot@1.0.121'
           - host: opencode
             package: 'opencode-ai@1.19.6'
+          - host: kimi
+            package: '@moonshot-ai/kimi-code@2.9.1'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:

@@ -11,13 +11,16 @@ from pathlib import Path
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("name", choices=("codex", "claude", "copilot", "opencode"))
+    parser.add_argument(
+        "name", choices=("codex", "claude", "copilot", "opencode", "kimi")
+    )
     parser.add_argument("node_modules", type=Path)
     args = parser.parse_args()
     windows = os.name == "nt"
     arch = "win32-x64" if windows else "darwin-arm64"
     exe = ".exe" if windows else ""
     paths = {
+        "kimi": "@moonshot-ai/kimi-code/dist/main.mjs",
         "codex": "@openai/codex/bin/codex.js",
         "claude": f"@anthropic-ai/claude-code-{arch}/claude{exe}",
         "copilot": f"@github/copilot-{arch}/copilot{exe}",
@@ -50,7 +53,7 @@ def main():
             check=True,
         )
         configs.configure_marketplace(
-            kit, configs.render(kit / "config", uv, str(script))
+            kit, configs.render(kit / "config", uv, str(script)), Path(uv)
         )
         command += [options[0].resolve(), kit]
         if windows:

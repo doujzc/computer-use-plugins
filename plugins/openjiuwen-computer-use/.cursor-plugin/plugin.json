@@ -1,12 +1,12 @@
 {
   "name": "openjiuwen-computer-use",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Control the local desktop with the openJiuwen Computer Use SDK.",
   "author": {
     "name": "doujzc"
   },
   "homepage": "https://github.com/doujzc/computer-use-plugins",
   "repository": "https://github.com/doujzc/computer-use-plugins",
-  "mcpServers": "./mcp.json",
+  "mcpServers": "./.mcp.json",
   "displayName": "openJiuwen Computer Use"
 }

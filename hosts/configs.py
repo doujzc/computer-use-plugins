@@ -3,6 +3,8 @@
 import base64
 import html
 import json
+import os
+import shutil
 from pathlib import Path
 from urllib.parse import quote, urlencode
 
@@ -22,7 +24,8 @@ def render(directory, command, script):
     wrapped = {"mcpServers": {NAME: server}}
     write_json(directory / "mcp.json", wrapped)
     write_json(
-        directory / "vscode.json", {"servers": {NAME: {"type": "stdio", **server}}}
+        directory / "vscode.json",
+        {"servers": {NAME: {"type": "stdio", **server}}},
     )
     write_json(
         directory / "copilot-cli.json",
@@ -85,18 +88,33 @@ def render(directory, command, script):
     return wrapped
 
 
-def configure_marketplace(root, wrapped):
+def configure_marketplace(root, wrapped, launcher):
     plugin = Path(root) / "plugins" / NAME
     server = wrapped["mcpServers"][NAME]
+    # Agent Plugins accepts a PATH command or an executable contained in the plugin.
+    # A host can copy the plugin to its own cache during installation.
+    launcher = Path(launcher)
+    local_launcher = plugin / ("uv.exe" if launcher.suffix == ".exe" else "uv")
+    try:
+        os.link(launcher.resolve(), local_launcher)
+    except OSError:
+        shutil.copy2(launcher, local_launcher)
+    write_json(plugin / ".mcp.json", wrapped)
     write_json(
         plugin / "mcp.json",
         {
             "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
-            "mcpServers": {NAME: {"type": "stdio", **server}},
+            "mcpServers": {
+                NAME: {"type": "stdio", **server, "command": "./" + local_launcher.name}
+            },
         },
     )
     write_json(plugin / "mcp_config.json", {"mcpServers": {"desktop": server}})
     write_json(
         plugin / "qwen-extension.json",
-        {"name": NAME, "version": "0.1.0", "mcpServers": {NAME: server}},
+        {
+            "name": NAME,
+            "version": json.loads((plugin / "plugin.json").read_bytes())["version"],
+            "mcpServers": {NAME: server},
+        },
     )

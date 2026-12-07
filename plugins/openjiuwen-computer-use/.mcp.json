@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "openjiuwen-computer-use": {
+      "type": "stdio",
+      "command": "uv",
+      "args": [
+        "run",
+        "--no-config",
+        "--no-project",
+        "--script",
+        "https://raw.githubusercontent.com/doujzc/computer-use-plugins/69bcf731496cefc5322cc39a5c379fe2e966c30d/runtime/desktop.py"
+      ]
+    }
+  }
+}
