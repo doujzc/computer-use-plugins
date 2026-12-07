@@ -23,6 +23,20 @@ def check():
         uv.write_bytes(b"contained launcher fixture")
         script = installed / "desktop.py"
         wrapped = render(installed / "config", str(uv), str(script))
+        cline = json.loads((installed / "config/cline.json").read_bytes())[
+            "mcpServers"
+        ][NAME]
+        assert Path(cline["cwd"]) == installed
+        assert (installed / cline["command"]).resolve() == uv.resolve()
+        assert cline["args"] == [
+            "run",
+            "--no-config",
+            "--no-project",
+            "--script",
+            "desktop.py",
+            "local-image-reader",
+            "read_files",
+        ]
         configure_marketplace(market, wrapped, uv)
         cached = base / "host cache" / NAME
         shutil.copytree(market / "plugins" / NAME, cached)

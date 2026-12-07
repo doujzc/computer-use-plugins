@@ -60,7 +60,8 @@ async def stop_apple_workers(binary, root):
 async def verify(binary, config, fixture, windows):
     # WorkSwarm binds a filesystem Unix socket in the workspace on macOS.
     with TemporaryDirectory(
-        prefix="workswarm-", dir=None if os.name == "nt" else "/tmp"
+        prefix="workswarm-",
+        dir=os.environ.get("RUNNER_TEMP") if os.name == "nt" else "/tmp",
     ) as tmp:
         root = Path(tmp)
         model = Model()
@@ -89,7 +90,7 @@ async def verify(binary, config, fixture, windows):
                 binary,
                 "--desktop-prepare-runtime-workspace",
                 env=env,
-                cwd=root,
+                cwd=binary.parent,
                 stdout=asyncio.subprocess.DEVNULL,
             )
             if await asyncio.wait_for(prep.wait(), 100):
@@ -122,7 +123,7 @@ async def verify(binary, config, fixture, windows):
                         await asyncio.create_subprocess_exec(
                             binary,
                             "--desktop-run-" + name,
-                            cwd=root,
+                            cwd=binary.parent,
                             env=env,
                             stdout=log,
                             stderr=log,
@@ -200,17 +201,35 @@ async def verify(binary, config, fixture, windows):
                 finally:
                     done.cancel()
         except Exception:
-            for name in ("gateway", "agent"):
-                log = root / (name + ".log")
+            for log in [
+                root / "gateway.log",
+                root / "agent.log",
+                *root.rglob("runtime-worker-*.stderr.log"),
+            ]:
                 if log.exists():
-                    lines = [
-                        s[:280]
-                        for s in log.read_text(
-                            encoding="utf-8", errors="replace"
-                        ).splitlines()
-                        if "error" in s.lower() or "failed" in s.lower()
-                    ]
-                    print(name, "\n".join(lines[-4:]), flush=True)
+                    lines = log.read_text(
+                        encoding="utf-8", errors="replace"
+                    ).splitlines()
+                    if log.name in ("agent.log", "gateway.log"):
+                        lines = [
+                            s
+                            for s in lines
+                            if any(
+                                word in s.lower()
+                                for word in (
+                                    "failed",
+                                    "traceback",
+                                    "exception",
+                                    "worker pid",
+                                    "timed out",
+                                )
+                            )
+                        ]
+                    print(
+                        log.name,
+                        "\n".join(line[:380] for line in lines[-12:]),
+                        flush=True,
+                    )
             raise
         finally:
             model.finish()

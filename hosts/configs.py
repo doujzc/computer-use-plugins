@@ -19,7 +19,8 @@ def write_json(path, data):
 
 def render(directory, command, script):
     directory.mkdir(parents=True, exist_ok=True)
-    args = ["run", "--no-config", "--no-project", "--script", script]
+    run_script = ["run", "--no-config", "--no-project", "--script"]
+    args = [*run_script, script]
     server = {"command": command, "args": args}
     wrapped = {"mcpServers": {NAME: server}}
     write_json(directory / "mcp.json", wrapped)
@@ -27,7 +28,18 @@ def render(directory, command, script):
         directory / "cline.json",
         {
             "mcpServers": {
-                NAME: {**server, "args": [*args, "local-image-reader", "read_files"]}
+                NAME: {
+                    # Cline uses cmd.exe on Windows. Keep installation paths
+                    # in cwd so spaces and shell syntax never enter its command.
+                    "cwd": str(Path(command).parent),
+                    "command": os.path.join(".", Path(command).name),
+                    "args": [
+                        *run_script,
+                        Path(script).name,
+                        "local-image-reader",
+                        "read_files",
+                    ],
+                }
             }
         },
     )

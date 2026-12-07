@@ -1,6 +1,6 @@
 {
   "name": "openjiuwen-computer-use",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "mcpServers": {
     "openjiuwen-computer-use": {
       "command": "uv",
