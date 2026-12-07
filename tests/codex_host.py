@@ -3,7 +3,7 @@
 import argparse
 import asyncio
 import os
-from contextlib import nullcontext
+from contextlib import asynccontextmanager, nullcontext
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -53,6 +53,37 @@ async def thread_tools(rpc, directory):
     raise RuntimeError(f"Codex did not register the plugin's tools: {facts}")
 
 
+@asynccontextmanager
+async def app_server(program, env, scratch):
+    child = await asyncio.create_subprocess_exec(
+        *program,
+        "app-server",
+        cwd=scratch,
+        env=env,
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+        limit=32 * 1024 * 1024,
+    )
+    try:
+        rpc = Client(child)
+        await rpc.request(
+            "initialize",
+            {
+                "clientInfo": {"name": "plugin-acceptance", "version": "1"},
+                "capabilities": {"experimentalApi": True},
+            },
+        )
+        await rpc.send(method="initialized")
+        yield rpc
+    finally:
+        child.stdin.close()
+        try:
+            await asyncio.wait_for(child.wait(), 12)
+        except TimeoutError:
+            child.terminate()
+            await child.wait()
+
+
 async def verify(binary, market, bundle, windows):
     with TemporaryDirectory(prefix="codex-desktop-plugin-") as scratch:
         profile = Path(scratch, "profile")
@@ -68,25 +99,7 @@ async def verify(binary, market, bundle, windows):
             )
             if await installing.wait():
                 raise RuntimeError(f"Codex installation failed: {args}")
-        child = await asyncio.create_subprocess_exec(
-            *program,
-            "app-server",
-            cwd=scratch,
-            env=env,
-            stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE,
-            limit=32 * 1024 * 1024,
-        )
-        try:
-            rpc = Client(child)
-            await rpc.request(
-                "initialize",
-                {
-                    "clientInfo": {"name": "plugin-acceptance", "version": "1"},
-                    "capabilities": {"experimentalApi": True},
-                },
-            )
-            await rpc.send(method="initialized")
+        async with app_server(program, env, scratch) as rpc:
             first = await thread_tools(rpc, scratch)
             second = await thread_tools(rpc, scratch)
             result, _ = await first.execute(
@@ -110,13 +123,6 @@ async def verify(binary, market, bundle, windows):
             print(
                 "PASS: installed plugin, Codex app-server, two independent chats, native observation, scoped reset."
             )
-        finally:
-            child.stdin.close()
-            try:
-                await asyncio.wait_for(child.wait(), 12)
-            except TimeoutError:
-                child.terminate()
-                await child.wait()
 
 
 if __name__ == "__main__":

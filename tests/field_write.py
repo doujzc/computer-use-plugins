@@ -109,9 +109,21 @@ async def check(client):
                 "guard": "guard"
             }, (before, guard)
             (root / "armed").touch()
-            receipt, _ = await client.execute(
-                f"write_app.element('Target field', **write_scope).type_text({marker!r})"
-            )
+            try:
+                receipt, _ = await client.execute(
+                    f"write_app.element('Target field', **write_scope).type_text({marker!r})"
+                )
+            except Exception as error:
+                # Give the fixture's observer a tick to publish a possible late effect.
+                await asyncio.sleep(0.2)
+                states = {
+                    role: json.loads((root / f"{role}.json").read_bytes())
+                    for role in children
+                }
+                error.add_note(
+                    f"Native fields after the write error, without replay: {states}"
+                )
+                raise
             # Never retry a write. The native application, not the dispatch receipt, determines its outcome.
             try:
                 form = await snapshot(

@@ -25,6 +25,13 @@ jobs:
           $kit = & ./tests/install_published_kit.ps1 -Directory $env:RUNNER_TEMP
           $cli = (Resolve-Path '.host/node_modules/@openai/codex/bin/codex.js').Path
           python tests/codex_conversation.py $cli "$kit/marketplace" --windows-fixture
+      - name: Upgrade and restore the plugin in a single Codex profile
+        shell: pwsh
+        run: |
+          $old = & ./tests/install_published_kit.ps1 -Directory $env:RUNNER_TEMP -ReleaseVersion '0.1.4'
+          $current = (Resolve-Path "$env:RUNNER_TEMP/installed kit/0.1.5").Path
+          $cli = (Resolve-Path '.host/node_modules/@openai/codex/bin/codex.js').Path
+          python tests/codex_versions.py $cli $old $current
   desktop:
     runs-on: windows-2025
     timeout-minutes: 14

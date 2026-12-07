@@ -5,13 +5,16 @@ import asyncio
 import os
 import re
 import socket
+import sqlite3
 import subprocess
 from contextlib import nullcontext
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from codex_conversation import Responses
+from field_write import check as check_field_write
 from macos_window import check as macos_window
+from playwright.async_api import TimeoutError as PlaywrightTimeout
 from playwright.async_api import async_playwright
 from vscode_window import stop_editor
 from windows_window import check as windows_window
@@ -77,6 +80,46 @@ async def composer(page):
                     continue
             await asyncio.sleep(0.3)
     return editor
+
+
+async def select_installed_plugin(page, editor):
+    option = page.get_by_text("openJiuwen Computer Use", exact=True).first
+    setup = page.get_by_text(
+        re.compile(r"^(Finishing Windows setup|正在完成 Windows 设置)$", re.IGNORECASE)
+    ).first
+    for attempt in range(3):
+        if await setup.is_visible():
+            await setup.wait_for(state="hidden", timeout=75_000)
+        await editor.click()
+        if attempt:
+            await editor.fill("")
+        await editor.press_sequentially("@openjiuwen", delay=40)
+        try:
+            await option.wait_for(state="visible", timeout=12_000)
+            break
+        except PlaywrightTimeout:
+            body = " ".join((await page.locator("body").inner_text()).split())
+            print("Plugin picker before submission:", body[-650:], flush=True)
+            if attempt == 2:
+                raise
+    await option.click()
+
+
+def print_startup_status(profile):
+    # Only read the disposable application's own startup diagnostics.
+    for database in profile.glob("logs_*.sqlite"):
+        with sqlite3.connect(database.as_uri() + "?mode=ro", uri=True) as connection:
+            rows = connection.execute(
+                """SELECT level, target, substr(feedback_log_body, -520) FROM logs
+                   WHERE (target LIKE '%mcp%' OR target LIKE '%plugin%'
+                       OR target LIKE '%sandbox%' OR target LIKE '%trust%')
+                     AND target NOT LIKE '%stdio_server_launcher%'
+                     AND (level IN ('WARN','ERROR') OR target LIKE '%catalog%'
+                       OR feedback_log_body LIKE '%startup%')
+                   ORDER BY id DESC LIMIT 40"""
+            )
+            for level, target, message in reversed(list(rows)):
+                print(f"Native startup {level} {target}: {message}", flush=True)
 
 
 async def verify(binary, cli, market, fixture):
@@ -178,10 +221,7 @@ requires_openai_auth = false
                         await asyncio.sleep(0.2)
                 page = context.pages[0]
                 editor = await composer(page)
-                await editor.press_sequentially("@openjiuwen", delay=40)
-                await page.get_by_text(
-                    "openJiuwen Computer Use", exact=True
-                ).first.click(timeout=12000)
+                await select_installed_plugin(page, editor)
                 await editor.press("End")
                 await editor.press_sequentially(
                     " Use the plugin on the designated verification window.", delay=5
@@ -213,13 +253,24 @@ requires_openai_auth = false
                         await windows_window(lambda: nullcontext(gateway))
                     else:
                         await macos_window(fixture, lambda: nullcontext(gateway))
+                    await check_field_write(gateway)
                     gateway.calls.put(None)
                     await page.get_by_text(
                         "Desktop check complete.", exact=True
                     ).first.wait_for(timeout=30000)
                     print(
-                        f"PASS native desktop composer and plugin mention, {gateway.count} installed tools called and final reply rendered."
+                        f"PASS native desktop composer and plugin mention, {gateway.count} installed tool calls, "
+                        f"{gateway.directory_waits} extra read-only tool lookups, final reply rendered."
                     )
+                except Exception:
+                    body = " ".join((await page.locator("body").inner_text()).split())
+                    print("Fresh desktop after submission:", body[-850:], flush=True)
+                    print("First model request:", gateway.first_request, flush=True)
+                    try:
+                        print_startup_status(profile)
+                    except sqlite3.Error as e:
+                        print("Fresh desktop startup log:", e, flush=True)
+                    raise
                 finally:
                     approvals.cancel()
                     await asyncio.gather(approvals, return_exceptions=True)

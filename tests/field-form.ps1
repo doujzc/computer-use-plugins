@@ -14,22 +14,18 @@ $fields = @{}
 $seen = @{}
 $atChange = @{}
 $changedFields = @{}
-$previous = @{ data = ''; values = $null }
+$previous = @{ data = '' }
 $stateFile = Join-Path $StateDir "$Role.json"
 $expiry = [DateTime]::UtcNow.AddSeconds(150)
-function Save-State {
+function Get-FrontProcessId {
     [uint32]$front = 0
     [void][FieldDesktop]::GetWindowThreadProcessId([FieldDesktop]::GetForegroundWindow(), [ref]$front)
+    return $front
+}
+function Save-State {
+    $front = Get-FrontProcessId
     $values = [ordered]@{}
     foreach ($key in $fields.Keys | Sort-Object) { $values[$key] = $fields[$key].Text }
-    if ($null -ne $previous.values) {
-        foreach ($key in $values.Keys) {
-            if ($values[$key] -cne $previous.values[$key]) {
-                $atChange[$front] = $true
-                $changedFields[$key] = $true
-            }
-        }
-    }
     if (Test-Path (Join-Path $StateDir 'armed')) { $seen[$front] = $true }
     $data = @{
         pid = $PID; front = $front; fields = $values; changedFields = @($changedFields.Keys)
@@ -41,7 +37,6 @@ function Save-State {
         if ([IO.File]::Exists($stateFile)) { [IO.File]::Replace($temp, $stateFile, "$stateFile.old") }
         else { [IO.File]::Move($temp, $stateFile) }
         $previous.data = $data
-        $previous.values = $values
     }
 }
 function New-Form($title, $x) {
@@ -55,12 +50,19 @@ function New-Form($title, $x) {
 function Add-Field($key, $label, $form, $y) {
     $box = New-Object Windows.Forms.TextBox
     $box.AccessibleName = $label
+    $box.Tag = $key
     $box.Location = New-Object Drawing.Point(15, $y)
     $box.Width = 250
     if ($key -ne 'target') { $box.Text = $key }
     $fields[$key] = $box
     $form.Controls.Add($box)
-    $box.Add_TextChanged({ Save-State })
+    # Keep the receiver and foreground at the event. The timer writes the snapshot
+    # after the synchronous WM_CHAR handler returns.
+    $box.Add_TextChanged({
+        param($sender, $eventArgs)
+        $atChange[(Get-FrontProcessId)] = $true
+        $changedFields[$sender.Tag] = $true
+    })
 }
 if ($Role -eq 'guard') {
     $main = New-Form "$WindowTitle foreground" 530

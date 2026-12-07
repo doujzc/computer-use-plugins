@@ -72,3 +72,16 @@ openclaw
 PASS: image/png (7340 bytes), one directed down/up, adjacent and sibling controls untouched, foreground retained.
 PASS field write: target contains the unique marker once; adjacent, sibling and foreground fields preserved; model read it back; one write, zero retries; foreground retained=True, at input=['guard'], after readback=guard.
 PASS OpenClaw agent history and 7 model-facing calls on desktop-b.
+
+Codex app-server, same profile, release switch and rollback:
+PASS field write: target contains the unique marker once; adjacent, sibling and foreground fields preserved; model read it back; one write, zero retries; foreground retained=True, at input=['guard'], after readback=guard.
+PASS Codex selected 0.1.4 and wrote once in the original profile.
+PASS field write: target contains the unique marker once; adjacent, sibling and foreground fields preserved; model read it back; one write, zero retries; foreground retained=True, at input=['guard'], after readback=guard.
+PASS Codex selected 0.1.5 and wrote once in the original profile.
+PASS field write: target contains the unique marker once; adjacent, sibling and foreground fields preserved; model read it back; one write, zero retries; foreground retained=True, at input=['guard'], after readback=guard.
+PASS Codex selected 0.1.4 and wrote once in the original profile.
+
+Codex native desktop composer
+PASS: image/png (7497 bytes), one directed down/up, adjacent and sibling controls untouched, foreground retained.
+PASS field write: target contains the unique marker once; adjacent, sibling and foreground fields preserved; model read it back; one write, zero retries; foreground retained=True, at input=['guard'], after readback=guard.
+PASS native desktop composer and plugin mention, 7 installed tools called and final reply rendered.

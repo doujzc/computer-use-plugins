@@ -29,6 +29,16 @@
 | JiuwenSwarm / WorkSwarm Gateway | 8 / 10 | [查看原生窗口和宿主记录](https://github.com/doujzc/computer-use-plugins/actions/runs/47915490753/job/146964088363) |
 | OpenClaw Gateway 的 desktop-b 节点 | 7 / 7 | [查看原生窗口和宿主记录](https://github.com/doujzc/computer-use-plugins/actions/runs/47915498229/job/146964118961) |
 
+Codex 的签名桌面版也在两端通过了同一用例。通过原生输入框选择插件并提交任务后，Mac 和 Windows 各用七次工具调用完成整轮，均只点击、写入各一次。Mac 在输入时保留对照窗口的前台，Windows 此时由目标进程持有前台。[Mac 记录](evidence/2026-12-08-macos-field-writes.txt) · [Windows 桌面作业](https://github.com/doujzc/computer-use-plugins/actions/runs/47923799909/job/146993614665)
+
+Windows 桌面首次启动存在时序差异。一次新配置已在窗口中选中插件，宿主也列出了两个 MCP 工具，但该轮模型只看到了 11 个内置工具，尚未派发桌面输入。另一次在宿主创建沙箱就绪标记后也复现了相同现象。上面的成功作业使用相同发行包，首次目录查询就找到了插件。[宿主目录和首轮模型目录](https://github.com/doujzc/computer-use-plugins/actions/runs/47921805507/job/146986519259) · [就绪标记对照](https://github.com/doujzc/computer-use-plugins/actions/runs/47923172054/job/146991404969)
+
+## 安装版本切换
+
+在同一个 Codex 配置和工作目录中，依次启用公开 ZIP 的 0.1.4、0.1.5、0.1.4。每次切换先结束旧会话，移除原插件和名为 `desktop-plugins` 的本地市场，再添加选中版本的 `marketplace` 并安装插件。验收核对宿主缓存中的启动命令、参数和脚本目录，在新会话中使用 `computer_use` 写入并读回表单。Apple Silicon Mac 和 Windows x64 各三次都一次写入正确字段。该用例覆盖 Codex 的本地插件安装路径。[复现脚本](../tests/codex_versions.py) · [Mac 运行输出](evidence/2026-12-08-macos-field-writes.txt) · [Windows 升级与回退](https://github.com/doujzc/computer-use-plugins/actions/runs/47918238039/job/146973913775)
+
+一次单独的 Windows 回归在第一步的 0.1.4 写入时收到了 `WM_CHAR` 超时，SDK 标记为可能已生效，验收随即停止。该次记录未捕获最终字段值。之后的用例在收到写入错误时也保留原生表单快照，并将事件处理期间的磁盘写入移到了定时器。后续作业完成三次切换和写入。[超时回执](https://github.com/doujzc/computer-use-plugins/actions/runs/47923059112/job/146990995650) · [三次切换](https://github.com/doujzc/computer-use-plugins/actions/runs/47923799909/job/146993613975)
+
 ## 已经过宿主执行的操作
 
 macOS 用独立测试窗口记录 mouseDown 和 mouseUp，并检查相邻控件、同进程另一窗口和用户前台。Windows 用 Windows Forms 的目标、相邻按钮和同名对照窗口分别计数。下表的「一次点击」均通过实际接收者检查。字节数是其中一次验收的截图大小。

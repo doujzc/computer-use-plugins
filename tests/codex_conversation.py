@@ -6,6 +6,7 @@ import json
 import os
 import queue
 import threading
+import time
 from contextlib import nullcontext
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -16,6 +17,8 @@ from field_write import check as check_field_write
 from macos_window import check as check_macos
 from model_endpoint import blocks
 from windows_window import check as check_windows
+
+CATALOG_PENDING = "Installed openJiuwen tool not yet in this model step's catalog"
 
 
 def desktop_tool(body):
@@ -134,7 +137,10 @@ class Responses:
         self.results = queue.Queue()
         self.pending = None
         self.count = 0
+        self.directory_waits = 0
+        self.last_step = None
         self.names = []
+        self.first_request = {}
         owner = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -148,16 +154,36 @@ class Responses:
                 body = json.loads(self.rfile.read(int(self.headers["content-length"])))
                 tools = body.get("tools", [])
                 owner.names = [t.get("name", t["type"]) for t in tools]
+                target = desktop_tool(body)
                 captured = (
                     tool_result(body.get("input", []), owner.pending)
                     if owner.pending
                     else None
                 )
+                retry_lookup = None
                 if captured is not None:
                     owner.pending = None
-                    owner.results.put(captured)
-                target = desktop_tool(body)
-                step = (
+                    directory_only = any(
+                        part["type"] == "text"
+                        and part["text"].rstrip().endswith(CATALOG_PENDING)
+                        for part in captured
+                    )
+                    if (
+                        directory_only
+                        and target is not None
+                        and owner.count == 1
+                        and owner.directory_waits < 3
+                    ):
+                        owner.directory_waits += 1
+                        print(
+                            f"Cold native tool directory, lookup {owner.directory_waits}; no SDK call.",
+                            flush=True,
+                        )
+                        time.sleep(2)
+                        retry_lookup = owner.last_step
+                    else:
+                        owner.results.put(captured)
+                step = retry_lookup or (
                     owner.calls.get(timeout=80)
                     if target and not owner.pending
                     else None
@@ -177,8 +203,27 @@ class Responses:
                         ],
                     }
                 else:
+                    if not owner.count:
+                        user_text = " ".join(
+                            part.get("text", "")
+                            for entry in body.get("input", [])
+                            if entry.get("role") == "user"
+                            and isinstance(entry.get("content"), list)
+                            for part in entry["content"]
+                            if part.get("type") in {"input_text", "text"}
+                        )
+                        owner.first_request = {
+                            "tools": [t.get("name", t["type"]) for t in tools],
+                            "route": target,
+                            "plugin_mention": "plugin://openjiuwen-computer-use@desktop-plugins"
+                            in user_text,
+                            "desktop_task": "Use the plugin on the designated verification window."
+                            in user_text,
+                        }
                     owner.pending = "call_" + uuid4().hex
-                    owner.count += 1
+                    owner.last_step = step
+                    if retry_lookup is None:
+                        owner.count += 1
                     item = {
                         "id": "fc_" + uuid4().hex,
                         "type": "function_call",
@@ -194,9 +239,12 @@ class Responses:
                         item["type"] = "custom_tool_call"
                         item["input"] = (
                             'const matches = ALL_TOOLS.filter(t => t.name.includes("openjiuwen") && t.name.endsWith("__computer_use"));\n'
-                            'if (matches.length !== 1) throw Error("Expected one openJiuwen tool, found " + matches.length);\n'
+                            f"if (matches.length === 0) {{ text({json.dumps(CATALOG_PENDING)}); }} else {{\n"
+                            'if (matches.length !== 1) throw Error("Expected one openJiuwen tool, found " + matches.length + '
+                            '" in " + ALL_TOOLS.length + " entries. Related tools: " + ALL_TOOLS.map(t => t.name)'
+                            '.filter(n => ALL_TOOLS.length <= 20 || /openjiuwen|computer.use|mcp.*(list|search)/i.test(n)).join(", "));\n'
                             f"const receipt = await tools[matches[0].name]({arguments});\n"
-                            'for (const part of receipt.content) { if (part.type === "image") image(part); else if (part.type === "text") text(part.text); }'
+                            'for (const part of receipt.content) { if (part.type === "image") image(part); else if (part.type === "text") text(part.text); }\n}'
                         )
                 data = stream_output(item, body["model"])
                 self.send_response(200)
