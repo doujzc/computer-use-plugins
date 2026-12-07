@@ -11,7 +11,7 @@ from contextlib import nullcontext
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from codex_conversation import Responses
+from codex_conversation import DESKTOP_TASK, DIRECTORY, MISSING_TOOL, Responses
 from field_write import check as check_field_write
 from macos_window import check as macos_window
 from playwright.async_api import TimeoutError as PlaywrightTimeout
@@ -83,7 +83,9 @@ async def composer(page):
 
 
 async def select_installed_plugin(page, editor):
-    option = page.get_by_text("openJiuwen Computer Use", exact=True).first
+    options = page.get_by_text("openJiuwen Computer Use", exact=True).filter(
+        visible=True
+    )
     setup = page.get_by_text(
         re.compile(r"^(Finishing Windows setup|正在完成 Windows 设置)$", re.IGNORECASE)
     ).first
@@ -93,6 +95,7 @@ async def select_installed_plugin(page, editor):
         await editor.click()
         if attempt:
             await editor.fill("")
+        option = options.nth(await options.count())
         await editor.press_sequentially("@openjiuwen", delay=40)
         try:
             await option.wait_for(state="visible", timeout=12_000)
@@ -103,6 +106,18 @@ async def select_installed_plugin(page, editor):
             if attempt == 2:
                 raise
     await option.click()
+
+
+async def submit_task(page, gateway):
+    editor = await composer(page)
+    await select_installed_plugin(page, editor)
+    await editor.press("End")
+    await editor.press_sequentially(" " + DESKTOP_TASK, delay=5)
+    await page.get_by_role(
+        "button", name=re.compile(r"^(Send|发送)$", re.IGNORECASE)
+    ).click(timeout=30_000)
+    receipt, _ = await gateway.execute(DIRECTORY)
+    return receipt
 
 
 def print_startup_status(profile):
@@ -122,7 +137,7 @@ def print_startup_status(profile):
                 print(f"Native startup {level} {target}: {message}", flush=True)
 
 
-async def verify(binary, cli, market, fixture):
+async def verify(binary, cli, market, fixture, check_follow_up=False):
     if os.name == "nt" and os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted":
         raise RuntimeError(
             "Use an empty Windows runner for the Store application test."
@@ -136,12 +151,18 @@ async def verify(binary, cli, market, fixture):
         )
         for path in (profile, ui, workspace):
             path.mkdir()
-        gateway = Responses()
+        gateway = Responses(
+            first_lookup="fixture-uninstalled-name" if check_follow_up else "openjiuwen"
+        )
+        if check_follow_up:
+            print(
+                "Controlled first model lookup searches for an uninstalled name.",
+                flush=True,
+            )
         child = None
         try:
             (profile / "config.toml").write_text(
-                f"""mcp_optional_startup_grace_ms = 0
-model_provider = "desktop-fixture"
+                f"""model_provider = "desktop-fixture"
 model = "gpt-5.2"
 web_search = "disabled"
 analytics.enabled = false
@@ -220,13 +241,6 @@ requires_openai_auth = false
                     while not context.pages:
                         await asyncio.sleep(0.2)
                 page = context.pages[0]
-                editor = await composer(page)
-                await select_installed_plugin(page, editor)
-                await editor.press("End")
-                await editor.press_sequentially(
-                    " Use the plugin on the designated verification window.", delay=5
-                )
-                await editor.press("Enter")
 
                 async def confirm():
                     while True:
@@ -243,8 +257,37 @@ requires_openai_auth = false
 
                 approvals = asyncio.create_task(confirm())
                 try:
-                    first, _ = await gateway.execute(
-                        "marker=42\nprint('directory',isinstance(computer.list_apps(),list))"
+                    first = await submit_task(page, gateway)
+                    turn = 1
+                    if check_follow_up:
+                        assert first.rstrip().endswith(MISSING_TOOL), (
+                            "The controlled lookup must end before SDK dispatch",
+                            first[:500],
+                        )
+                        gateway.final_message = (
+                            "The installed tool was unavailable in this chat."
+                        )
+                        gateway.calls.put(None)
+                        await page.get_by_text(
+                            gateway.final_message, exact=True
+                        ).first.wait_for(timeout=30_000)
+                        await page.get_by_role(
+                            "button",
+                            name=re.compile(
+                                r"^(New chat|新对话|新聊天)$", re.IGNORECASE
+                            ),
+                        ).first.click()
+                        await page.get_by_text(
+                            gateway.final_message, exact=True
+                        ).first.wait_for(state="hidden", timeout=15_000)
+                        print(
+                            "First chat had no installed tool. No SDK action ran. Submitting the task once in a fresh native chat.",
+                            flush=True,
+                        )
+                        first = await submit_task(page, gateway)
+                        turn = 2
+                    assert gateway.desktop_mentions == [True] * turn, (
+                        gateway.desktop_mentions
                     )
                     assert "directory True" in first, first[:500]
                     result, _ = await gateway.execute("print('retained',marker)")
@@ -254,13 +297,14 @@ requires_openai_auth = false
                     else:
                         await macos_window(fixture, lambda: nullcontext(gateway))
                     await check_field_write(gateway)
+                    gateway.final_message = "Desktop check complete."
                     gateway.calls.put(None)
                     await page.get_by_text(
                         "Desktop check complete.", exact=True
                     ).first.wait_for(timeout=30000)
                     print(
-                        f"PASS native desktop composer and plugin mention, {gateway.count} installed tool calls, "
-                        f"{gateway.directory_waits} extra read-only tool lookups, final reply rendered."
+                        f"PASS native desktop composer and plugin mention, {turn} submitted turn(s), "
+                        f"{gateway.count - (turn - 1)} installed tool calls and final reply rendered."
                     )
                 except Exception:
                     body = " ".join((await page.locator("body").inner_text()).split())
@@ -286,11 +330,20 @@ if __name__ == "__main__":
     parser.add_argument("cli", type=Path)
     parser.add_argument("market", type=Path)
     parser.add_argument("--macos-fixture", type=Path, required=os.name != "nt")
+    parser.add_argument(
+        "--check-follow-up",
+        action="store_true",
+        help="Deliberately search for an uninstalled name in the first model step.",
+    )
     a = parser.parse_args()
     asyncio.run(
         asyncio.wait_for(
             verify(
-                a.binary.resolve(), a.cli.resolve(), a.market.resolve(), a.macos_fixture
+                a.binary.resolve(),
+                a.cli.resolve(),
+                a.market.resolve(),
+                a.macos_fixture,
+                a.check_follow_up,
             ),
             220,
         )

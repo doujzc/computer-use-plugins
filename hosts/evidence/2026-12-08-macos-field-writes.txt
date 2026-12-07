@@ -85,3 +85,12 @@ Codex native desktop composer
 PASS: image/png (7497 bytes), one directed down/up, adjacent and sibling controls untouched, foreground retained.
 PASS field write: target contains the unique marker once; adjacent, sibling and foreground fields preserved; model read it back; one write, zero retries; foreground retained=True, at input=['guard'], after readback=guard.
 PASS native desktop composer and plugin mention, 7 installed tools called and final reply rendered.
+
+Codex native desktop, default MCP startup policy, APFS plugin profile, native Send button
+PASS: image/png (7401 bytes), one directed down/up, adjacent and sibling controls untouched, foreground retained.
+PASS field write: target contains the unique marker once; adjacent, sibling and foreground fields preserved; model read it back; one write, zero retries; foreground retained=True, at input=['guard'], after readback=guard.
+PASS native desktop composer and plugin mention, one submitted turn, 7 installed tool calls and final reply rendered.
+Environment control: one temporary HFS+ RAM-disk plugin cache stalled before uv returned a version. The sampled process stayed at _dyld_start, and Codex logged a 30s MCP handshake timeout. The APFS-installed launcher returned its version in 0.01s. A separate copy with the same SHA-256 also ran on the RAM disk.
+
+Field receipt control: the Mac form received one real write before the test wrapper returned an uncertain receipt.
+PASS: an uncertain receipt preserved the real single write and all three control fields in the diagnostic.

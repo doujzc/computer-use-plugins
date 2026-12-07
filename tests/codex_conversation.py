@@ -6,7 +6,6 @@ import json
 import os
 import queue
 import threading
-import time
 from contextlib import nullcontext
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -18,14 +17,35 @@ from macos_window import check as check_macos
 from model_endpoint import blocks
 from windows_window import check as check_windows
 
-CATALOG_PENDING = "Installed openJiuwen tool not yet in this model step's catalog"
+MISSING_TOOL = "The installed desktop tool is absent from this model step."
+DIRECTORY = "marker=42\nprint('directory',isinstance(computer.list_apps(),list))"
+DESKTOP_TASK = "Use the plugin on the designated verification window."
+
+
+def latest_desktop_mention(body):
+    for entry in reversed(body.get("input", [])):
+        if entry.get("role") != "user" or not isinstance(entry.get("content"), list):
+            continue
+        text = " ".join(
+            part.get("text", "")
+            for part in entry["content"]
+            if part.get("type") in {"input_text", "text"}
+        )
+        if DESKTOP_TASK in text:
+            return "plugin://openjiuwen-computer-use@desktop-plugins" in text
+    return None
+
+
+def tool_definitions(body):
+    definitions = list(body.get("tools", []))
+    for message in body.get("input", []):
+        if message.get("type") in {"additional_tools", "tool_search_output"}:
+            definitions.extend(message.get("tools", []))
+    return definitions
 
 
 def desktop_tool(body):
-    definitions = list(body.get("tools", []))
-    for message in body.get("input", []):
-        if message.get("type") == "additional_tools":
-            definitions.extend(message["tools"])
+    definitions = tool_definitions(body)
     for definition in definitions:
         name = definition.get("name", "")
         if "openjiuwen" not in name.lower():
@@ -132,15 +152,16 @@ def stream_output(item, model):
 
 
 class Responses:
-    def __init__(self):
+    def __init__(self, *, first_lookup="openjiuwen"):
         self.calls = queue.Queue()
         self.results = queue.Queue()
         self.pending = None
         self.count = 0
-        self.directory_waits = 0
-        self.last_step = None
         self.names = []
         self.first_request = {}
+        self.desktop_mentions = []
+        self.first_lookup = first_lookup
+        self.final_message = "Desktop check complete."
         owner = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -160,30 +181,10 @@ class Responses:
                     if owner.pending
                     else None
                 )
-                retry_lookup = None
                 if captured is not None:
                     owner.pending = None
-                    directory_only = any(
-                        part["type"] == "text"
-                        and part["text"].rstrip().endswith(CATALOG_PENDING)
-                        for part in captured
-                    )
-                    if (
-                        directory_only
-                        and target is not None
-                        and owner.count == 1
-                        and owner.directory_waits < 3
-                    ):
-                        owner.directory_waits += 1
-                        print(
-                            f"Cold native tool directory, lookup {owner.directory_waits}; no SDK call.",
-                            flush=True,
-                        )
-                        time.sleep(2)
-                        retry_lookup = owner.last_step
-                    else:
-                        owner.results.put(captured)
-                step = retry_lookup or (
+                    owner.results.put(captured)
+                step = (
                     owner.calls.get(timeout=80)
                     if target and not owner.pending
                     else None
@@ -197,33 +198,35 @@ class Responses:
                         "content": [
                             {
                                 "type": "output_text",
-                                "text": "Desktop check complete.",
+                                "text": owner.final_message,
                                 "annotations": [],
                             }
                         ],
                     }
                 else:
+                    mention = (
+                        latest_desktop_mention(body) if step == DIRECTORY else None
+                    )
+                    if mention is not None:
+                        owner.desktop_mentions.append(mention)
                     if not owner.count:
-                        user_text = " ".join(
-                            part.get("text", "")
-                            for entry in body.get("input", [])
-                            if entry.get("role") == "user"
-                            and isinstance(entry.get("content"), list)
-                            for part in entry["content"]
-                            if part.get("type") in {"input_text", "text"}
-                        )
                         owner.first_request = {
-                            "tools": [t.get("name", t["type"]) for t in tools],
+                            "tools": [
+                                (
+                                    t["type"],
+                                    t.get("name"),
+                                    [
+                                        s.get("name") or s.get("type")
+                                        for s in t.get("tools", [])
+                                    ],
+                                )
+                                for t in tool_definitions(body)
+                            ],
                             "route": target,
-                            "plugin_mention": "plugin://openjiuwen-computer-use@desktop-plugins"
-                            in user_text,
-                            "desktop_task": "Use the plugin on the designated verification window."
-                            in user_text,
+                            "plugin_mention": mention,
                         }
                     owner.pending = "call_" + uuid4().hex
-                    owner.last_step = step
-                    if retry_lookup is None:
-                        owner.count += 1
+                    owner.count += 1
                     item = {
                         "id": "fc_" + uuid4().hex,
                         "type": "function_call",
@@ -237,12 +240,11 @@ class Responses:
                     if target == {"namespace": "functions", "name": "exec"}:
                         arguments = item.pop("arguments")
                         item["type"] = "custom_tool_call"
+                        query = owner.first_lookup if owner.count == 1 else "openjiuwen"
                         item["input"] = (
-                            'const matches = ALL_TOOLS.filter(t => t.name.includes("openjiuwen") && t.name.endsWith("__computer_use"));\n'
-                            f"if (matches.length === 0) {{ text({json.dumps(CATALOG_PENDING)}); }} else {{\n"
-                            'if (matches.length !== 1) throw Error("Expected one openJiuwen tool, found " + matches.length + '
-                            '" in " + ALL_TOOLS.length + " entries. Related tools: " + ALL_TOOLS.map(t => t.name)'
-                            '.filter(n => ALL_TOOLS.length <= 20 || /openjiuwen|computer.use|mcp.*(list|search)/i.test(n)).join(", "));\n'
+                            f'const matches = ALL_TOOLS.filter(t => t.name.includes({json.dumps(query)}) && t.name.endsWith("__computer_use"));\n'
+                            'if (matches.length > 1) throw Error("Ambiguous openJiuwen tool directory");\n'
+                            f"if (matches.length === 0) {{ text({json.dumps(MISSING_TOOL)}); }} else {{\n"
                             f"const receipt = await tools[matches[0].name]({arguments});\n"
                             'for (const part of receipt.content) { if (part.type === "image") image(part); else if (part.type === "text") text(part.text); }\n}'
                         )
@@ -336,9 +338,7 @@ stream_max_retries = 1
                 stderr=output,
             )
         try:
-            first, _ = await provider.execute(
-                "marker=42\nprint('directory',isinstance(computer.list_apps(),list))"
-            )
+            first, _ = await provider.execute(DIRECTORY)
             assert "directory True" in first, first
             second, _ = await provider.execute("print('retained',marker)")
             assert "retained 42" in second, second

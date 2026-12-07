@@ -1,5 +1,11 @@
 name: Codex model conversations
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      check_follow_up:
+        description: Exercise an empty directory lookup before the desktop task
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -37,6 +43,7 @@ jobs:
     timeout-minutes: 14
     env:
       PYTHONUTF8: '1'
+      CHECK_FOLLOW_UP: ${{ inputs.check_follow_up }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -58,4 +65,6 @@ jobs:
           if ($pkg.Publisher -ne 'CN=50BDFD77-8903-4850-9FFE-6E8522F64D5B' -or $pkg.Version -ne '26.1201.5006.0') { throw 'Unexpected signed desktop package or version' }
           Write-Output "Installed $($pkg.PackageFullName)"
           $app = Join-Path $pkg.InstallLocation 'app'
-          python tests/codex_desktop.py "$app/ChatGPT.exe" "$app/resources/codex.exe" "$kit/marketplace"
+          $options = @()
+          if ($env:CHECK_FOLLOW_UP -eq 'true') { $options += '--check-follow-up' }
+          python tests/codex_desktop.py "$app/ChatGPT.exe" "$app/resources/codex.exe" "$kit/marketplace" @options

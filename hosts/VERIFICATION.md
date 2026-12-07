@@ -31,7 +31,11 @@
 
 Codex 的签名桌面版也在两端通过了同一用例。通过原生输入框选择插件并提交任务后，Mac 和 Windows 各用七次工具调用完成整轮，均只点击、写入各一次。Mac 在输入时保留对照窗口的前台，Windows 此时由目标进程持有前台。[Mac 记录](evidence/2026-12-08-macos-field-writes.txt) · [Windows 桌面作业](https://github.com/doujzc/computer-use-plugins/actions/runs/47923799909/job/146993614665)
 
-Windows 桌面首次启动存在时序差异。一次新配置已在窗口中选中插件，宿主也列出了两个 MCP 工具，但该轮模型只看到了 11 个内置工具，尚未派发桌面输入。另一次在宿主创建沙箱就绪标记后也复现了相同现象。上面的成功作业使用相同发行包，首次目录查询就找到了插件。[宿主目录和首轮模型目录](https://github.com/doujzc/computer-use-plugins/actions/runs/47921805507/job/146986519259) · [就绪标记对照](https://github.com/doujzc/computer-use-plugins/actions/runs/47923172054/job/146991404969)
+Windows 桌面首次启动时，宿主列出的工具与模型当轮可用的工具有时不一致。一次新配置已在窗口中选中插件，宿主也列出了两个 MCP 工具，但该轮模型只看到了 11 个内置工具，尚未派发桌面输入。另一次在宿主创建沙箱就绪标记后也复现了相同现象。上面的成功作业使用相同发行包，首次目录查询就找到了插件。[宿主目录和首轮模型目录](https://github.com/doujzc/computer-use-plugins/actions/runs/47921805507/job/146986519259) · [就绪标记对照](https://github.com/doujzc/computer-use-plugins/actions/runs/47923172054/job/146991404969)
+
+Mac 和 Windows 的签名桌面版都曾在默认启动设置下，选择插件并发送一条消息，用七次调用完成整条任务链。在一次缺少工具的 Windows 首轮里，模型额外查询三次仍未找到插件。另取四个 Windows 新配置，等宿主列出两个工具再发送，前三次成功，第四次仍缺工具。[Mac 默认设置](evidence/2026-12-08-macos-field-writes.txt) · [Windows 首轮成功](https://github.com/doujzc/computer-use-plugins/actions/runs/47929524029/job/147013876639) · [同轮查询](https://github.com/doujzc/computer-use-plugins/actions/runs/47925177383/job/146998480830) · [等待后成功的样本](https://github.com/doujzc/computer-use-plugins/actions/runs/47926523915/job/147003240564) · [等待后仍缺工具](https://github.com/doujzc/computer-use-plugins/actions/runs/47927108033/job/147005308959)
+
+两次 Windows 对照都让测试模型首轮查询一个未安装的工具名，确保桌面操作尚未开始。随后重新选择已安装的插件并查询正确名称，一次在原聊天发送，一次新建聊天发送。两次的第二轮仍缺工具，均未触发点击或写入。新聊天样本中，两个回合发给模型的消息都包含已安装插件的链接。常规验收只提交一次。复现新聊天对照时，在 Codex 工作流中勾选 `check_follow_up`。[原聊天重发](https://github.com/doujzc/computer-use-plugins/actions/runs/47928884852/job/147011602702) · [新聊天重发](https://github.com/doujzc/computer-use-plugins/actions/runs/47929524201/job/147013885785)
 
 ## 安装版本切换
 
