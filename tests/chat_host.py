@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import json
 import os
+import sys
 from contextlib import nullcontext
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -20,6 +21,12 @@ async def cli(binary, args, env, cwd, **options):
     program = (
         ["node", binary] if Path(binary).suffix in (".cjs", ".mjs", ".js") else [binary]
     )
+    if os.name == "nt" and Path(binary).stem.lower() == "junie":
+        program = [
+            sys.executable,
+            str(Path(__file__).with_name("windows_console.py")),
+            *program,
+        ]
     return await asyncio.create_subprocess_exec(
         *program, *args, env=env, cwd=cwd, **options
     )
@@ -196,6 +203,7 @@ startup_wait_ms = 60000
                     "--trust-project",
                     "--model",
                     "custom:fixture",
+                    "--act-as-interactive",
                     "--output-format=json",
                     "--task",
                     PROMPT,

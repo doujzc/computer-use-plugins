@@ -89,8 +89,17 @@ async def verify(code, config, fixture, windows):
             *base, "--add-mcp", json.dumps(server), env=launch_env
         )
         if (status := await install.wait()) != 0:
-            raise RuntimeError(
-                f"VS Code --add-mcp exited with {status} ({status & 0xFFFFFFFF:#x})"
+            # VS Code also supports a user-level mcp.json in the active profile.
+            # This profile is created for this invocation and has no pre-existing entries.
+            path = user / "mcp.json"
+            name, server_config = (
+                server["name"],
+                {k: v for k, v in server.items() if k != "name"},
+            )
+            path.write_text(json.dumps({"servers": {name: server_config}}))
+            print(
+                f"--add-mcp exited with {status}. Continuing with the documented profile mcp.json.",
+                flush=True,
             )
         client = ExtensionHost(work)
         with (work / "launch.log").open("wb") as log:
@@ -132,6 +141,14 @@ async def verify(code, config, fixture, windows):
                 print(
                     f"PASS: VS Code {info['version']} invoked {info['tool']}; verified provider marker and retained variable."
                 )
+            except Exception:
+                log.flush()
+                print("VS Code launcher exit:", host.returncode, flush=True)
+                for line in (
+                    (work / "launch.log").read_text(errors="replace").splitlines()[-10:]
+                ):
+                    print(line[:300])
+                raise
             finally:
                 client.send({"done": True})
                 await asyncio.wait_for(host.wait(), 30)

@@ -15,6 +15,8 @@ macOS 用独立测试窗口记录 mouseDown 和 mouseUp，并检查相邻控件�
 | Kimi Code CLI 2.9.1 | 真实 CLI 从独立的 `KIMI_CODE_HOME/mcp.json` 加载工具，模型收到 7,047 字节 PNG，一次点击目标，变量复用 | 真实 Windows 会话收到截图，一次点击目标，两个对照保持零次 | [Windows 作业](https://github.com/doujzc/computer-use-plugins/actions/runs/47835808354/job/146686296148)。使用声明了图像输入的模型。Kimi Code 桌面版另验。[会话测试](../tests/chat_host.py) |
 | WorkBuddy 5.11.3 自带执行引擎 CodeBuddy 2.176.0 | 用应用自带的引擎加载安装包配置，模型收到 7,394 字节 PNG，一次点击目标，变量复用 | 待验 | 测试显式让引擎在第一轮加载 MCP。桌面聊天界面的工具发现与预览另验。[会话测试](../tests/chat_host.py) |
 | Codex app-server 0.174.0 / 0.174.0-alpha.17 | 从全新市场安装。按插件 ID 定位服务，取得真实 PNG，一次点击目标。重置 A 后 B 的变量仍可用 | 0.174.0 从安装后的市场加载服务，收到 3,019 字节 PNG，目标一次触发，两个对照为零，重置后第二个会话继续使用变量 | [Windows 作业](https://github.com/doujzc/computer-use-plugins/actions/runs/47835808354/job/146686296055)。Codex 桌面的预览另验。[会话和隔离测试](../tests/codex_host.py) |
+| JetBrains Junie CLI 26.11.4 (4231.3) | 通过宿主的本地模型与 MCP 配置，在真实对话里取得 5,246 字节 PNG，复用变量，一次点击目标，保持前台 | 待验 | IDE 的入口另验。 |
+| OpenClaw 2026.12.4 Gateway → 桌面节点 | 待验 | 两个独立配对节点各自返回自己的 SDK 标记和桌面目录。重置 A 后 B 的变量仍在；A 的真实窗口返回 2,988 字节 PNG，目标按钮一次，两处对照均为零 | 两个逻辑节点运行在同一台 Windows 验收机；跨物理设备和聊天 UI 另验。[节点作业](https://github.com/doujzc/computer-use-plugins/actions/runs/47839389570/job/146698754317) |
 | Qwen Code CLI 0.29.5 | 正式扩展安装后，从宿主的工具检索和调用入口发起操作，模型收到 7,110 字节 PNG，一次点击目标，变量复用 | 0.1.1 安装后的真实对话完成截图与单击，两个对照为零 | [Windows 作业](https://github.com/doujzc/computer-use-plugins/actions/runs/47838306637/job/146695050911)。ZIP 0.1.1 为扩展自带启动器。0.1.0 的绝对命令路径导致此宿主跳过服务器。 |
 | JiuwenSwarm / WorkSwarm 0.2.8 | 从应用自带的 Agent 与 Gateway 发起真实对话，复用变量，一次点中目标。默认配置及打开原生图像输入的对照里，模型只收到 `[image content: image/png, … base64 chars]` 文本 | 待验 | 文本观察与点击可用。这条自定义 MCP 路线的图像观察暂未通过。 |
 | Cline CLI 3.0.76 | 能列出应用、复用变量、一次点击正确目标。OpenAI-compatible 路线把 MCP 图像序列化为工具消息文本 | 待验 | 该路线的模型端未收到图像块。 |

@@ -220,6 +220,19 @@ class Model:
                 message_id = "msg_" + uuid4().hex[:14]
                 engine = body.get("model") or "desktop-test"
                 content = "Desktop check complete."
+                if not names:
+                    for message in body.get("messages", []):
+                        if message.get("role") != "system" or not isinstance(
+                            message.get("content"), str
+                        ):
+                            continue
+                        match = re.search(
+                            r"(?m)^(\d+)\. \*\*[\w.-]*openjiuwen[\w.-]*computer_use\*\*$",
+                            message["content"],
+                        )
+                        if match and "AVAILABLE CAPABILITIES" in message["content"]:
+                            content = match[1]
+                            break
                 name = desktop[0] if desktop else ""
                 if not name and model.discoveries < 4:
                     for helper in (
@@ -252,6 +265,18 @@ class Model:
                     name, args, tool_call = (
                         "attempt_completion",
                         {"result": "Desktop check complete."},
+                        True,
+                    )
+                    model.completed_with_tool = True
+                if (
+                    model.finished
+                    and not model.completed_with_tool
+                    and "answer" in names
+                    and "enable_mcp" in names
+                ):
+                    name, args, tool_call = (
+                        "answer",
+                        {"full_answer": content, "is_terminal": True},
                         True,
                     )
                     model.completed_with_tool = True

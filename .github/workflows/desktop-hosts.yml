@@ -29,7 +29,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@v7
         with:
-          python-version: '3.12'
+          python-version: ${{ matrix.host == 'hermes' && '3.14' || '3.12' }}
       - uses: actions/setup-node@v7
         if: matrix.host == 'openclaw'
         with:
@@ -47,6 +47,9 @@ jobs:
       - name: Install Hermes and its MCP extra
         if: matrix.host == 'hermes'
         run: python -m pip install --editable "./.host/hermes[mcp]"
+      - name: Prepare a Windows console for Junie
+        if: matrix.host == 'junie' && runner.os == 'Windows'
+        run: python -m pip install pywinpty==3.1.2
       - name: Exercise the installed host with the platform's portable kit
         shell: pwsh
         env:
