@@ -46,7 +46,10 @@ jobs:
           persist-credentials: false
       - name: Install Hermes and its MCP extra
         if: matrix.host == 'hermes'
-        run: python -m pip install --editable "./.host/hermes[mcp]"
+        working-directory: .host/hermes
+        run: |
+          python -m pip install uv==0.13.5
+          uv sync --frozen --all-packages --python 3.14 --no-default-groups --extra mcp
       - name: Prepare a Windows console for Junie
         if: matrix.host == 'junie' && runner.os == 'Windows'
         run: python -m pip install pywinpty==3.1.2
@@ -58,7 +61,8 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $dest = Join-Path $env:RUNNER_TEMP 'agent-client'
           if ($env:TEST_HOST -eq 'hermes') {
-            $binary = (Get-Command hermes).Source
+            $exe = if ($IsWindows) { 'Scripts/hermes.exe' } else { 'bin/hermes' }
+            $binary = (Resolve-Path (Join-Path '.host/hermes/.venv' $exe)).Path
           } elseif ($env:TEST_HOST -eq 'openclaw') {
             $binary = (Resolve-Path '.host/node_modules/openclaw/openclaw.mjs').Path
           } elseif ($env:TEST_HOST -eq 'junie') {

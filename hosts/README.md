@@ -21,7 +21,7 @@
 | Qwen Code | 从 `marketplace/plugins/openjiuwen-computer-use` 安装本地扩展，该目录内的 `mcp.json` 提供 MCP 和随包启动器。也可将 `config/mcp.json` 的服务加入 settings.json。[官方文档](https://github.com/QwenLM/qwen-code/blob/main/docs/users/extension/getting-started-extensions.md) |
 | Qoder CLI | 使用 `qoder mcp add --scope project openjiuwen-computer-use -- <command> <args…>`。逐项传入 `config/mcp.json` 里的命令和参数。[官方文档](https://docs.qoder.com/cli/mcp-servers) |
 | Hermes Agent | 将 `hermes.yaml` 的 `mcp_servers` 项合并到本机 Hermes 配置。[官方文档](https://github.com/NousResearch/hermes-agent/blob/main/website/docs/user-guide/features/mcp.md) |
-| Kiro | 在 Powers 中导入 `marketplace/plugins/openjiuwen-computer-use`。该目录包含 Agent Plugins 清单、激活关键词和 MCP 配置。[官方文档](https://kiro.dev/docs/powers/create/) |
+| Kiro | CLI 执行 `kiro-cli powers install "<marketplace目录>/plugins/openjiuwen-computer-use"`。IDE 从 Powers 导入同一目录。该目录包含 Agent Plugins 清单、激活关键词和 MCP 配置。[官方文档](https://kiro.dev/docs/powers/create/) |
 | JetBrains Junie | 将标准 `mcp.json` 的服务并入用户或项目的 `.junie/mcp/mcp.json`。在 CLI 和 IDE 中分别启用。[官方文档](https://junie.jetbrains.com.cn/docs/junie-cli-mcp-configuration.html) |
 | OpenClaw | 在**目标桌面节点**安装 ZIP，将 `openclaw-node.json` 的 `nodeHost.mcp.servers` 项加入该节点的 `openclaw.json`，重新连接节点。在 Gateway 选择这台已配对节点提供的工具。节点和 Gateway 都支持 MCP Apps 时可启用其预览入口。[官方文档](https://docs.openclaw.ai/nodes/mcp-and-skills) |
 | JiuwenSwarm / WorkSwarm | 上游 v0.2.8 自带桌面操作子 Agent。要使用这里固定的 SDK，在目标桌面上的 `config/config.yaml` 中合并 `jiuwenswarm.yaml` 的 `mcp.servers` 项，在会话中挂载该连接。[官方文档](https://github.com/openJiuwen-ai/jiuwenswarm/blob/develop/docs/en/MCPConfiguration.md) |

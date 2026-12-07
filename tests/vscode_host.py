@@ -75,7 +75,20 @@ async def verify(code, config, fixture, windows):
         if os.name == "nt" and Path(code).suffix.lower() == ".exe":
             # The vendor code.cmd uses Electron as Node for its CLI.
             launch_env["ELECTRON_RUN_AS_NODE"] = "1"
-            program = [code, str(Path(code).parent / "resources/app/out/cli.js")]
+            base_dir = Path(code).parent
+            scripts = [
+                path
+                for pattern in (
+                    "resources/app/out/cli.js",
+                    "*/resources/app/out/cli.js",
+                )
+                for path in base_dir.glob(pattern)
+            ]
+            if len(scripts) != 1:
+                raise RuntimeError(
+                    f"Expected one VS Code CLI in the portable distribution; found {len(scripts)}"
+                )
+            program = [code, str(scripts[0])]
         else:
             program = [code]
         base = [
