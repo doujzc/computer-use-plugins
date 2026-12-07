@@ -3,21 +3,22 @@
 import asyncio
 import re
 
-from playwright.async_api import TimeoutError as PlaywrightTimeout
 from playwright.async_api import async_playwright
 
 
 CONNECTORS = re.compile(r"^(连接器|Connectors?|MCP)$", re.I)
 
 
-async def register(page, config):
+async def register(page, config, landing_page):
     editor = page.get_by_test_id("chat-panel-input")
     await editor.wait_for(timeout=45_000)
     skip = page.get_by_role("button", name=re.compile(r"^(跳过|Skip)$", re.I))
-    try:
-        await skip.click(timeout=2_500)
-    except PlaywrightTimeout:
-        pass
+
+    # The first-run tour can appear while the packaged agent starts.
+    async def dismiss_tour():
+        await skip.click()
+
+    await page.add_locator_handler(skip, dismiss_tour)
     await page.get_by_role(
         "button", name=re.compile(r"^(扩展|Extensions)$", re.I)
     ).click()
@@ -40,9 +41,9 @@ async def register(page, config):
     await field.fill(config.read_text(encoding="utf-8"))
     await page.locator(".form-page-layout__footer-btn-primary").click()
     await field.wait_for(state="hidden", timeout=40_000)
-    await page.get_by_role(
-        "button", name=re.compile(r"^(任务|Tasks)$", re.I)
-    ).first.click()
+    # A fresh task page must find the previously saved connector.
+    await page.goto(landing_page)
+    await editor.wait_for(timeout=45_000)
     await page.get_by_test_id("chat-panel-input-attach-trigger").click()
     await page.get_by_test_id("chat-panel-input-attach-menu-extension").click()
     await (
@@ -86,9 +87,10 @@ async def chat(port, token, config, verify_tools):
         browser = await playwright.chromium.launch(channel="chrome")
         try:
             page = await browser.new_page(locale="en-US")
-            await page.goto(f"http://127.0.0.1:{port}/?dt={token}")
+            landing_page = f"http://127.0.0.1:{port}/?dt={token}"
+            await page.goto(landing_page)
             try:
-                editor = await register(page, config)
+                editor = await register(page, config, landing_page)
                 print(
                     "Registered the installed JSON and enabled the connector in this conversation.",
                     flush=True,
