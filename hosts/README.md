@@ -31,6 +31,8 @@
 
 已安装 uv 的用户可在支持 Git 市场的宿主把上表的本地 marketplace 目录替换为 `doujzc/computer-use-plugins`。Git 版本使用固定提交的启动脚本。首次获取 SDK 需要联网。
 
+Claude Desktop 自管网关需要提供实际可调用的 Claude 模型路由。如果连接器已有工具、提交任务却提示没有可用模型，在 Help → Troubleshooting → Generate Diagnostic Report 选择 **Export to file**。`managed-config.txt` 会列出被移除的模型及原因，`model-selection.txt` 中的 `Models offered` 是客户端实际提供的模型数。[官方排查说明](https://claude.com/docs/third-party/claude-desktop/installation#troubleshooting) · [网关要求](https://claude.com/docs/third-party/claude-desktop/gateway)
+
 Qoder 用户也可以直接从总仓安装。先执行 `qoder plugins marketplace add https://github.com/doujzc/computer-use-plugins.git`，再执行 `qoder plugins install openjiuwen-computer-use@desktop-plugins`。已有手工 MCP 配置的用户可用 `qoder mcp get openjiuwen-computer-use --scope project --json` 核对该条目的启动命令。[Qoder MCP 配置](https://docs.qoder.com/cli/mcp-servers)
 
 Codex 的一次性脚本若要求新安装的工具在首轮可见，可使用 `codex exec -c mcp_optional_startup_grace_ms=0 …`。这次调用会按各服务的启动超时等待工具目录。交互式会话在宿主中确认操作；无人值守运行使用为该任务配置的工具许可。[Codex MCP 配置](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)

@@ -162,6 +162,32 @@ def connector_discovered(log):
     )
 
 
+def fixture_model_exclusion(logs):
+    for log in logs:
+        if not log.is_file():
+            continue
+        lines = log.read_text(errors="replace").splitlines()
+        excluded = any(
+            'inferenceModels: "desktop-test" is not an Anthropic model and was removed from the list'
+            in line
+            for line in lines
+        )
+        latest = next(
+            (
+                line
+                for line in reversed(lines)
+                if "[custom-3p] Model discovery:" in line
+            ),
+            "",
+        )
+        if excluded and "picker = 0 (empty)" in latest:
+            return "Claude Desktop removed the desktop-test route from inferenceModels and offered zero models."
+    raise RuntimeError(
+        "The task reported no model without the expected fixture exclusion in the native log. "
+        "Check managed-config.txt and model-selection.txt in the local diagnostic report."
+    )
+
+
 def check_connector(family):
     local = Path(os.environ["LOCALAPPDATA"])
     cache = local / "Packages" / family / "LocalCache"
@@ -177,7 +203,7 @@ def check_connector(family):
                 "PASS: the official desktop connected to the released stdio server and discovered its two tools.",
                 flush=True,
             )
-            return
+            return log
     raise RuntimeError(
         "Claude Desktop did not confirm discovery of the two connector tools"
     )
@@ -223,9 +249,9 @@ async def verify(binary, app_id, config, require_chat):
                     "explorer.exe", "shell:AppsFolder\\" + app_id
                 )
                 has_model = await asyncio.to_thread(start_turn, binary, gateway)
-                check_connector(app_id.split("!", 1)[0])
+                connected_log = check_connector(app_id.split("!", 1)[0])
                 if not has_model:
-                    message = "The native client reported no available model for this test gateway."
+                    message = fixture_model_exclusion([connected_log])
                     if require_chat:
                         raise RuntimeError(message)
                     print("CHAT NOT RUN:", message, flush=True)

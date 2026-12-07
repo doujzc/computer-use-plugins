@@ -18,6 +18,7 @@ from claude_managed_desktop import (
     PROMPT,
     connector_discovered,
     connector_policy,
+    fixture_model_exclusion,
     local_gateway,
 )
 from editor_install_link import stop_editor
@@ -85,10 +86,6 @@ def submit(control, process, gateway, logs):
                 in v.casefold().replace("’", "'")
                 for v in labels
             ):
-                print(
-                    "CHAT NOT RUN: native Mac composer reports no available model.",
-                    flush=True,
-                )
                 return False
         time.sleep(0.5)
     print("Fresh Mac desktop labels:", sorted(labels)[:65], flush=True)
@@ -142,10 +139,10 @@ async def verify(bundle, config, require_chat):
                     )
                     control = desktop_ui.command(root, app.pid)
                     if not await asyncio.to_thread(submit, control, app, gateway, logs):
+                        message = fixture_model_exclusion(logs)
                         if require_chat:
-                            raise RuntimeError(
-                                "The native client has no selectable model for the test task"
-                            )
+                            raise RuntimeError(message)
+                        print("CHAT NOT RUN:", message, flush=True)
                         return
                     assigned, _ = await gateway.execute(
                         "marker=42\nprint('assigned',marker)"
