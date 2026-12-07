@@ -4,6 +4,8 @@
 
 [宿主清单与适配顺序](ROADMAP.md) · [维护与发布方案](MAINTENANCE.md) · [提出适配建议或跨插件问题](https://github.com/doujzc/computer-use-plugins/issues)
 
+常规插件的安装包自带 uv，初次运行会下载已锁定的 SDK。各宿主的安装入口和实测范围分别登记。[安装说明](hosts/README.md) · [真实宿主验收](hosts/VERIFICATION.md)
+
 各宿主插件的常规功能以 DSH 的对话操作和画中画为准。开发者可以从[共享 SDK](runtime/README.md)取得预构建的 macOS 和 Windows 驱动及 MCP 服务。具体范围见[维护方案](MAINTENANCE.md#后续插件的功能范围)。
 
 ## 已发布插件

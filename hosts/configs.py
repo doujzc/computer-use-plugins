@@ -1,0 +1,102 @@
+"""Render each host's native configuration from one local stdio command."""
+
+import base64
+import html
+import json
+from pathlib import Path
+from urllib.parse import quote, urlencode
+
+NAME = "openjiuwen-computer-use"
+
+
+def write_json(path, data):
+    path.write_text(
+        json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+
+
+def render(directory, command, script):
+    directory.mkdir(parents=True, exist_ok=True)
+    args = ["run", "--no-config", "--no-project", "--script", script]
+    server = {"command": command, "args": args}
+    wrapped = {"mcpServers": {NAME: server}}
+    write_json(directory / "mcp.json", wrapped)
+    write_json(
+        directory / "vscode.json", {"servers": {NAME: {"type": "stdio", **server}}}
+    )
+    write_json(
+        directory / "copilot-cli.json",
+        {"mcpServers": {NAME: {"type": "local", **server, "tools": ["*"]}}},
+    )
+    write_json(
+        directory / "opencode.json",
+        {
+            "$schema": "https://opencode.ai/config.json",
+            "mcp": {
+                NAME: {
+                    "type": "local",
+                    "command": [command, *args],
+                    "enabled": True,
+                    "timeout": 60000,
+                }
+            },
+        },
+    )
+    write_json(
+        directory / "openclaw-node.json",
+        {"nodeHost": {"mcp": {"servers": {NAME: server}}}},
+    )
+    # JSON strings and flow arrays are valid in YAML, including paths containing backslashes or spaces.
+    exe = json.dumps(command, ensure_ascii=False)
+    argv = json.dumps(args, ensure_ascii=False)
+    (directory / "hermes.yaml").write_text(
+        f"mcp_servers:\n  {NAME}:\n    command: {exe}\n    args: {argv}\n",
+        encoding="utf-8",
+    )
+    (directory / "jiuwenswarm.yaml").write_text(
+        f"mcp:\n  servers:\n    - name: {NAME}\n      enabled: true\n      transport: stdio\n"
+        f"      command: {exe}\n      args: {argv}\n",
+        encoding="utf-8",
+    )
+    compact = json.dumps(server, separators=(",", ":"), ensure_ascii=False)
+    b64 = base64.b64encode(compact.encode()).decode()
+    vscode = "vscode:mcp/install?" + quote(
+        json.dumps({"name": NAME, **server}, separators=(",", ":")), safe=""
+    )
+    urls = {
+        "VS Code": vscode,
+        "Cursor": "cursor://anysphere.cursor-deeplink/mcp/install?"
+        + urlencode({"name": NAME, "config": b64}),
+        "TRAE 中国版": "trae-cn://trae.ai-ide/mcp-import?"
+        + urlencode({"type": "stdio", "name": NAME, "config": b64}),
+    }
+    items = "".join(
+        f'<li><a href="{html.escape(url, quote=True)}">{label}</a></li>'
+        for label, url in urls.items()
+    )
+    docs = "https://github.com/doujzc/computer-use-plugins/blob/main/hosts/README.md"
+    (directory / "install.html").write_text(
+        '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>openJiuwen Computer Use</title>'
+        "<style>body{font:16px/1.6 system-ui;max-width:44rem;margin:4rem auto;padding:0 1rem}</style>"
+        f"<main><h1>openJiuwen Computer Use</h1><p>选择宿主，在打开的应用内确认安装。</p><ul>{items}</ul>"
+        f'<p><a href="{docs}">其他宿主的安装说明</a> · <a href="mcp.json">本机 MCP 配置</a></p></main></html>',
+        encoding="utf-8",
+    )
+    return wrapped
+
+
+def configure_marketplace(root, wrapped):
+    plugin = Path(root) / "plugins" / NAME
+    server = wrapped["mcpServers"][NAME]
+    write_json(
+        plugin / "mcp.json",
+        {
+            "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+            "mcpServers": {NAME: {"type": "stdio", **server}},
+        },
+    )
+    write_json(plugin / "mcp_config.json", {"mcpServers": {"desktop": server}})
+    write_json(
+        plugin / "qwen-extension.json",
+        {"name": NAME, "version": "0.1.0", "mcpServers": {NAME: server}},
+    )

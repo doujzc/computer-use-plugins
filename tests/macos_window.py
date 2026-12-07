@@ -11,7 +11,7 @@ from uuid import uuid4
 from stdio import connect
 
 
-async def check(bundle, command):
+async def check(bundle, connection):
     title = "Host acceptance " + uuid4().hex[:10]
     with TemporaryDirectory() as directory:
         state = Path(directory)
@@ -26,10 +26,18 @@ async def check(bundle, command):
                 await asyncio.sleep(0.1)
             initial = json.loads(snapshot.read_bytes())
             assert initial["front"] != initial["pid"] and initial["target"] == [0, 0]
-            async with connect(command) as client:
+            async with connection() as client:
                 text, blocks = await client.execute(
-                    f"(window,) = [w for w in computer.list_windows(app_name={bundle.stem!r}).windows "
-                    f"if w.title == {title!r}]\napp = computer.app(window.app_id)\n"
+                    "import time\n"
+                    "for attempt in range(12):\n"
+                    f"    windows = computer.list_windows(app_name={bundle.stem!r}).windows\n"
+                    f"    matches = [w for w in windows if w.title == {title!r}]\n"
+                    "    if len(matches) == 1: break\n"
+                    "    time.sleep(0.15)\n"
+                    "if not matches:\n"
+                    "    raise RuntimeError(f'Fixture discovery: {len(windows)} windows, "
+                    "{sum(bool(w.title) for w in windows)} titled')\n"
+                    "(window,) = matches\napp = computer.app(window.app_id)\n"
                     "app.read(view='both', full=True, window=window.window_ref)"
                 )
                 assert title + " icon" in text and title + " poster" in text, text
@@ -67,4 +75,6 @@ if __name__ == "__main__":
     parser.add_argument("bundle", type=Path)
     parser.add_argument("command", nargs="+")
     args = parser.parse_args()
-    asyncio.run(asyncio.wait_for(check(args.bundle, args.command), timeout=150))
+    asyncio.run(
+        asyncio.wait_for(check(args.bundle, lambda: connect(args.command)), timeout=150)
+    )

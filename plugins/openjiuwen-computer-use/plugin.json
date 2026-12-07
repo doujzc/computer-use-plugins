@@ -1,0 +1,16 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "openjiuwen-computer-use",
+  "version": "0.1.0",
+  "description": "Observe and operate local desktop applications with openJiuwen Computer Use.",
+  "author": {
+    "name": "doujzc"
+  },
+  "keywords": [
+    "desktop",
+    "computer use",
+    "computer_use",
+    "桌面操作"
+  ],
+  "repository": "https://github.com/doujzc/computer-use-plugins"
+}

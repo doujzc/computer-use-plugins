@@ -1,0 +1,13 @@
+{
+  "name": "desktop-plugins",
+  "owner": {
+    "name": "doujzc"
+  },
+  "plugins": [
+    {
+      "name": "openjiuwen-computer-use",
+      "source": "./plugins/openjiuwen-computer-use",
+      "description": "Control the local desktop with the openJiuwen Computer Use SDK."
+    }
+  ]
+}
