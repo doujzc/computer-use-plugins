@@ -1,0 +1,211 @@
+"""Exercise a local host's actual conversation tool loop with a deterministic model."""
+
+import argparse
+import asyncio
+import json
+import os
+from contextlib import nullcontext
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from macos_window import check as macos_window
+from model_endpoint import Model
+from windows_window import check as windows_window
+
+NAME = "openjiuwen-computer-use"
+PROMPT = "Use the installed openJiuwen desktop tool for the acceptance steps supplied by the test model."
+
+
+async def cli(binary, args, env, cwd, **options):
+    return await asyncio.create_subprocess_exec(
+        binary, *args, env=env, cwd=cwd, **options
+    )
+
+
+async def verify(host, binary, market, fixture, windows):
+    with TemporaryDirectory(prefix="agent-desktop-") as directory:
+        work = Path(directory)
+        profile = work / "profile"
+        profile.mkdir()
+        model = Model()
+        env = dict(os.environ)
+        child = None
+        try:
+            if host == "claude":
+                env.update(
+                    CLAUDE_CONFIG_DIR=str(profile),
+                    ANTHROPIC_BASE_URL=model.url,
+                    ANTHROPIC_AUTH_TOKEN="local-fixture",
+                    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1",
+                    ENABLE_TOOL_SEARCH="false",
+                )
+                commands = [
+                    ["plugin", "install", NAME, "--marketplace", market, "--yes"]
+                ]
+                args = [
+                    "-p",
+                    "--model",
+                    "claude-sonnet-4-6",
+                    "--permission-mode",
+                    "dontAsk",
+                    "--allowedTools",
+                    f"mcp__plugin_{NAME}_{NAME}__computer_use",
+                    "--",
+                    PROMPT,
+                ]
+            elif host == "copilot":
+                env.update(
+                    COPILOT_HOME=str(profile),
+                    COPILOT_PROVIDER_BASE_URL=model.url,
+                    COPILOT_OFFLINE="true",
+                    COPILOT_PROVIDER_TYPE="anthropic",
+                    COPILOT_PROVIDER_API_KEY="local-fixture",
+                )
+                commands = [
+                    ["plugin", "marketplace", "add", market],
+                    ["plugin", "install", NAME + "@desktop-plugins"],
+                ]
+                args = [
+                    "--model",
+                    "claude-sonnet-4.6",
+                    "--trust-folder",
+                    "--no-auto-update",
+                    "--no-ask-user",
+                    "--allow-tool",
+                    NAME + "(computer_use)",
+                    "-p",
+                    PROMPT,
+                ]
+            else:
+                env.update(
+                    XDG_CONFIG_HOME=str(profile / "config"),
+                    XDG_STATE_HOME=str(profile / "state"),
+                    XDG_DATA_HOME=str(profile / "data"),
+                    OPENCODE_DISABLE_AUTOUPDATE="true",
+                    OPENCODE_CONFIG=str(work / "opencode.json"),
+                )
+                server = json.loads(
+                    (Path(market) / "plugins" / NAME / "mcp.json").read_bytes()
+                )["mcpServers"][NAME]
+                config = {
+                    "$schema": "https://opencode.ai/config.json",
+                    "provider": {
+                        "fixture": {
+                            "npm": "@ai-sdk/openai-compatible",
+                            "name": "Local acceptance",
+                            "options": {
+                                "baseURL": model.url + "/v1",
+                                "apiKey": "local-fixture",
+                            },
+                            "models": {
+                                "desktop-test": {
+                                    "name": "Desktop test",
+                                    "tool_call": True,
+                                    "attachment": True,
+                                }
+                            },
+                        }
+                    },
+                    "model": "fixture/desktop-test",
+                    "small_model": "fixture/desktop-test",
+                    "mcp": {
+                        NAME: {
+                            "type": "local",
+                            "command": [server["command"], *server["args"]],
+                            "timeout": 60000,
+                        }
+                    },
+                    "permission": {
+                        "*": "deny",
+                        NAME.replace("-", "_") + "_*": "allow",
+                        NAME + "_*": "allow",
+                    },
+                }
+                (work / "opencode.json").write_text(json.dumps(config))
+                commands = []
+                args = [
+                    "run",
+                    "--print-logs",
+                    "--log-level",
+                    "DEBUG",
+                    "--model",
+                    "fixture/desktop-test",
+                    PROMPT,
+                ]
+            for argv in commands:
+                process = await cli(binary, argv, env, work)
+                if await process.wait():
+                    raise RuntimeError(f"{host} failed to install the plugin")
+            with (work / "host.log").open("w+b") as log:
+                child = await cli(
+                    binary,
+                    args,
+                    env,
+                    work,
+                    stdout=log,
+                    stderr=log,
+                    stdin=asyncio.subprocess.DEVNULL,
+                )
+                try:
+                    first, _ = await model.execute(
+                        "acceptance_token = 42\nprint('desktop-directory', isinstance(computer.list_apps(), list))"
+                    )
+                    assert "desktop-directory True" in first, first[:500]
+                    second, _ = await model.execute(
+                        "print('reused-token', acceptance_token)"
+                    )
+                    assert "reused-token 42" in second, second[:500]
+                    if fixture:
+                        await macos_window(fixture, lambda: nullcontext(model))
+                    if windows:
+                        await windows_window(lambda: nullcontext(model))
+                    model.finish()
+                    if await asyncio.wait_for(child.wait(), 25):
+                        raise RuntimeError(
+                            f"{host} exited with code {child.returncode}"
+                        )
+                except BaseException:
+                    log.seek(0)
+                    lines = log.read().decode(errors="replace").splitlines()
+                    print(
+                        "Host evidence:", model.last_shape, model.last_parts, flush=True
+                    )
+                    print(
+                        "\n".join(
+                            [
+                                l[:650]
+                                for l in lines
+                                if "error" in l.lower() or "failed" in l.lower()
+                            ][-8:]
+                        ),
+                        flush=True,
+                    )
+                    raise
+            print(
+                f"PASS: {host} dispatched {model.count} tool calls; actual desktop directory and session variable verified."
+            )
+        finally:
+            model.finish()
+            if child and child.returncode is None:
+                child.terminate()
+                await child.wait()
+            model.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("host", choices=["claude", "copilot", "opencode"])
+    parser.add_argument("binary")
+    parser.add_argument("marketplace")
+    parser.add_argument("--macos-fixture", type=Path)
+    parser.add_argument("--windows-fixture", action="store_true")
+    args = parser.parse_args()
+    asyncio.run(
+        verify(
+            args.host,
+            args.binary,
+            args.marketplace,
+            args.macos_fixture,
+            args.windows_fixture,
+        )
+    )

@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 
 from macos_window import check as check_window
 from stdio import Client
+from windows_window import check as check_windows
 
 
 class ThreadTools(Client):
@@ -52,7 +53,7 @@ async def thread_tools(rpc, directory):
     raise RuntimeError(f"Codex did not register the plugin's tools: {facts}")
 
 
-async def verify(binary, market, bundle):
+async def verify(binary, market, bundle, windows):
     with TemporaryDirectory(prefix="codex-desktop-plugin-") as scratch:
         profile = Path(scratch, "profile")
         profile.mkdir()
@@ -97,6 +98,8 @@ async def verify(binary, market, bundle):
             assert "first 42" in result, result
             if bundle:
                 await check_window(bundle, lambda: nullcontext(first))
+            if windows:
+                await check_windows(lambda: nullcontext(first))
             reset = await first.request(
                 "tools/call", {"name": "computer_use_reset", "arguments": {}}
             )
@@ -120,9 +123,13 @@ if __name__ == "__main__":
     parser.add_argument("binary")
     parser.add_argument("marketplace")
     parser.add_argument("--macos-fixture", type=Path)
+    parser.add_argument("--windows-fixture", action="store_true")
     args = parser.parse_args()
     asyncio.run(
         asyncio.wait_for(
-            verify(args.binary, args.marketplace, args.macos_fixture), timeout=180
+            verify(
+                args.binary, args.marketplace, args.macos_fixture, args.windows_fixture
+            ),
+            timeout=180,
         )
     )

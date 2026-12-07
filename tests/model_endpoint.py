@@ -1,0 +1,303 @@
+"""A loopback model for exercising a host's real tool loop without a cloud account.
+
+The host supplies its installed tool name, executes the request and returns the result.
+Only messages associated with this test's tool-call IDs are retained.
+"""
+
+import asyncio
+import json
+import queue
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from uuid import uuid4
+
+
+def blocks(value):
+    if isinstance(value, str):
+        return [{"type": "text", "text": value}]
+    result = []
+    for item in value or []:
+        kind = item.get("type")
+        if kind in ("text", "input_text", "output_text"):
+            result.append({"type": "text", "text": item["text"]})
+        elif kind == "image" and item.get("source", {}).get("type") == "base64":
+            src = item["source"]
+            result.append(
+                {"type": "image", "mimeType": src["media_type"], "data": src["data"]}
+            )
+        elif kind in ("image_url", "input_image"):
+            url = item.get("image_url", "")
+            url = url.get("url", "") if isinstance(url, dict) else url
+            if url.startswith("data:") and ";base64," in url:
+                mime, data = url[5:].split(";base64,", 1)
+                result.append({"type": "image", "mimeType": mime, "data": data})
+    return result
+
+
+class Model:
+    def __init__(self):
+        self.steps = queue.Queue()
+        self.results = queue.Queue()
+        self.waiting = None
+        self.last_tools = []
+        self.last_shape = []
+        self.last_parts = []
+        self.count = 0
+        model = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def reply(self, data, mime="application/json"):
+                content = (
+                    data.encode()
+                    if isinstance(data, str)
+                    else json.dumps(data).encode()
+                )
+                self.send_response(200)
+                self.send_header("Content-Type", mime)
+                self.send_header("Content-Length", str(len(content)))
+                self.end_headers()
+                self.wfile.write(content)
+
+            def do_GET(self):
+                self.reply(
+                    {
+                        "object": "list",
+                        "data": [{"id": "desktop-test", "object": "model"}],
+                    }
+                )
+
+            def do_POST(self):
+                body = json.loads(
+                    self.rfile.read(int(self.headers.get("Content-Length", "0")))
+                    or b"{}"
+                )
+                if "count_tokens" in self.path:
+                    return self.reply({"input_tokens": 1000})
+                anthropic = "/messages" in self.path
+                names = [
+                    t.get("function", t).get("name", "") for t in body.get("tools", [])
+                ]
+                desktop = [
+                    n
+                    for n in names
+                    if n.endswith("computer_use") and "openjiuwen" in n.lower()
+                ]
+                if not desktop:
+                    desktop = [n for n in names if n == "computer_use"]
+                token = None
+                if desktop:
+                    model.last_tools = desktop
+                    messages = body.get("messages", [])
+                    model.last_shape = [
+                        (
+                            m.get("role"),
+                            [b.get("type") for b in m["content"] if isinstance(b, dict)]
+                            if isinstance(m.get("content"), list)
+                            else type(m.get("content")).__name__,
+                        )
+                        for m in messages[-3:]
+                    ]
+                    for pos in range(len(messages) - 1, -1, -1):
+                        message = messages[pos]
+                        extra_images = [
+                            b
+                            for m in messages[pos + 1 :]
+                            if m.get("role") == "user"
+                            for b in blocks(m.get("content"))
+                            if b["type"] == "image"
+                        ]
+                        if (
+                            model.waiting
+                            and message.get("role") == "tool"
+                            and message.get("tool_call_id") == model.waiting
+                        ):
+                            model.results.put(
+                                blocks(message.get("content")) + extra_images
+                            )
+                            model.waiting = None
+                            break
+                        content = message.get("content")
+                        for item in content if isinstance(content, list) else []:
+                            if (
+                                model.waiting
+                                and item.get("type") == "tool_result"
+                                and item.get("tool_use_id") == model.waiting
+                            ):
+                                value = item.get("content")
+                                model.last_parts = (
+                                    [
+                                        sorted(b) + [b.get("type")]
+                                        for b in value
+                                        if isinstance(b, dict)
+                                    ]
+                                    if isinstance(value, list)
+                                    else [type(value).__name__]
+                                )
+                                for b in blocks(value):
+                                    if b["type"] == "text":
+                                        model.last_parts += [
+                                            line[:180]
+                                            for line in b["text"].splitlines()
+                                            if "image" in line.lower()
+                                            or "screenshot" in line.lower()
+                                        ][-4:]
+                                attached = [
+                                    b for b in blocks(content) if b["type"] == "image"
+                                ]
+                                model.results.put(
+                                    blocks(item.get("content"))
+                                    + attached
+                                    + extra_images
+                                )
+                                model.waiting = None
+                                break
+                    try:
+                        token = model.steps.get(timeout=100)
+                    except queue.Empty:
+                        token = None
+                elif names:
+                    model.last_tools = [
+                        n for n in names if "mcp" in n.lower() or "tool" in n.lower()
+                    ][:18]
+                args = (
+                    {"title": "Verify desktop integration", "code": token}
+                    if token
+                    else {}
+                )
+                identifier = "call_" + uuid4().hex[:14]
+                if token:
+                    model.waiting = identifier
+                    model.count += 1
+                message_id = "msg_" + uuid4().hex[:14]
+                engine = body.get("model") or "desktop-test"
+                content = "Desktop check complete."
+                name = desktop[0] if desktop else ""
+                if anthropic:
+                    part = (
+                        {
+                            "type": "tool_use",
+                            "id": identifier,
+                            "name": name,
+                            "input": args,
+                        }
+                        if token
+                        else {"type": "text", "text": content}
+                    )
+                    stop = "tool_use" if token else "end_turn"
+                    message = {
+                        "id": message_id,
+                        "type": "message",
+                        "role": "assistant",
+                        "model": engine,
+                        "content": [part],
+                        "stop_reason": stop,
+                        "stop_sequence": None,
+                        "usage": {"input_tokens": 100, "output_tokens": 30},
+                    }
+                    if not body.get("stream"):
+                        return self.reply(message)
+                    start = {**part, **({"input": {}} if token else {"text": ""})}
+                    delta = (
+                        {"type": "input_json_delta", "partial_json": json.dumps(args)}
+                        if token
+                        else {"type": "text_delta", "text": content}
+                    )
+                    events = [
+                        {
+                            "type": "message_start",
+                            "message": {**message, "content": [], "stop_reason": None},
+                        },
+                        {
+                            "type": "content_block_start",
+                            "index": 0,
+                            "content_block": start,
+                        },
+                        {"type": "content_block_delta", "index": 0, "delta": delta},
+                        {"type": "content_block_stop", "index": 0},
+                        {
+                            "type": "message_delta",
+                            "delta": {"stop_reason": stop, "stop_sequence": None},
+                            "usage": {"output_tokens": 30},
+                        },
+                        {"type": "message_stop"},
+                    ]
+                    return self.reply(
+                        "".join(
+                            f"event: {e['type']}\ndata: {json.dumps(e)}\n\n"
+                            for e in events
+                        ),
+                        "text/event-stream",
+                    )
+                base = {"id": message_id, "model": engine, "created": 1}
+                entry = {"role": "assistant", "content": None if token else content}
+                if token:
+                    entry["tool_calls"] = [
+                        {
+                            "id": identifier,
+                            "type": "function",
+                            "function": {"name": name, "arguments": json.dumps(args)},
+                        }
+                    ]
+                finish = "tool_calls" if token else "stop"
+                if not body.get("stream"):
+                    return self.reply(
+                        {
+                            **base,
+                            "object": "chat.completion",
+                            "choices": [
+                                {"index": 0, "message": entry, "finish_reason": finish}
+                            ],
+                            "usage": {
+                                "prompt_tokens": 100,
+                                "completion_tokens": 30,
+                                "total_tokens": 130,
+                            },
+                        }
+                    )
+                if token:
+                    entry["tool_calls"][0]["index"] = 0
+                chunks = [
+                    {
+                        **base,
+                        "object": "chat.completion.chunk",
+                        "choices": [
+                            {"index": 0, "delta": entry, "finish_reason": None}
+                        ],
+                    },
+                    {
+                        **base,
+                        "object": "chat.completion.chunk",
+                        "choices": [{"index": 0, "delta": {}, "finish_reason": finish}],
+                    },
+                ]
+                self.reply(
+                    "".join("data: " + json.dumps(c) + "\n\n" for c in chunks)
+                    + "data: [DONE]\n\n",
+                    "text/event-stream",
+                )
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.url = f"http://127.0.0.1:{self.server.server_port}"
+
+    async def execute(self, code):
+        self.steps.put(code)
+        try:
+            result = await asyncio.to_thread(self.results.get, True, 65)
+        except queue.Empty:
+            raise RuntimeError(
+                f"No host tool result; offered tools: {self.last_tools}, requested calls: {self.count}"
+            ) from None
+        return "\n".join(b["text"] for b in result if b["type"] == "text"), result
+
+    def finish(self):
+        self.steps.put(None)
+
+    def close(self):
+        self.finish()
+        self.server.shutdown()
+        self.server.server_close()
