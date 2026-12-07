@@ -1,6 +1,6 @@
 # 从宿主安装 Computer Use
 
-发行包支持 macOS 14 及以上的 Apple Silicon 和 Windows x64。下载对应系统的 ZIP 并完整解压。macOS 打开 `Install.command`，Windows 打开 `Install.cmd`。安装器自带 uv，首次联网准备 Python 和锁定的共享 SDK，并打开带有安装按钮的本地页面。macOS 在「系统设置 → 隐私与安全性」为启动工具的宿主授权辅助功能与屏幕录制。[下载发行包](https://github.com/doujzc/computer-use-plugins/releases/tag/desktop-plugins-v0.1.2)
+发行包支持 macOS 14 及以上的 Apple Silicon 和 Windows x64。下载对应系统的 ZIP 并完整解压。macOS 打开 `Install.command`，Windows 打开 `Install.cmd`。安装器自带 uv，首次联网准备 Python 和锁定的共享 SDK，并打开带有安装按钮的本地页面。macOS 在「系统设置 → 隐私与安全性」为启动工具的宿主授权辅助功能与屏幕录制。[下载发行包](https://github.com/doujzc/computer-use-plugins/releases/tag/desktop-plugins-v0.1.3)
 
 安装器输出本机的 `marketplace` 和 `config` 两个目录。配置中的绝对路径指向已经就绪的运行时。将下面的配置项合并到宿主已有配置，保留其他服务。
 
