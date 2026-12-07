@@ -2,6 +2,8 @@
 
 这个总仓从公共 `develop` 的固定提交构建 macOS Apple Silicon 和 Windows x64 的 SDK。每个版本在 [GitHub Releases](https://github.com/doujzc/computer-use-plugins/releases) 提供两个原生 wheel、一个可选的 macOS 父进程驱动、版本清单和 `SHA256SUMS`。插件固定一个经过验收的清单，按平台取其中的 URL 和 SHA-256。
 
+[下载 `runtime-06868a508b85-r1`](https://github.com/doujzc/computer-use-plugins/releases/tag/runtime-06868a508b85-r1) · [平台文件与校验值](releases/runtime-06868a508b85-r1.json)
+
 ## 安装与启动
 
 当前构建使用 **CPython 3.12**。macOS 选择 `macosx_14_0_arm64.whl`，Windows 选择 `win_amd64.whl`。在插件自己的 Python 环境安装对应 wheel 并启用 MCP 依赖。下面的文件名应换成实际下载文件。

@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "tag": "runtime-06868a508b85-r1",
+  "source": {
+    "repository": "https://github.com/openJiuwen-ai/computer-use",
+    "branch": "develop",
+    "commit": "06868a508b8528948a3ef4127c53a8c6aa34a572"
+  },
+  "buildRun": "https://github.com/doujzc/computer-use-plugins/actions/runs/47817080351",
+  "package": {
+    "name": "openjiuwen-computeruse",
+    "version": "0.0.1",
+    "extra": "mcp"
+  },
+  "pythonABI": "cp312",
+  "nativeProtocol": 6,
+  "platforms": {
+    "macos-arm64": {
+      "wheel": {
+        "file": "openjiuwen_computeruse-0.0.1-cp312-cp312-macosx_14_0_arm64.whl",
+        "url": "https://github.com/doujzc/computer-use-plugins/releases/download/runtime-06868a508b85-r1/openjiuwen_computeruse-0.0.1-cp312-cp312-macosx_14_0_arm64.whl",
+        "size": 10925546,
+        "sha256": "0f673d12e1ff56c754042e9e69242d5a90dba40da8824206fb9d297b7802b555"
+      },
+      "parentDriver": {
+        "file": "macos-parent-arm64-06868a508b85.tar.gz",
+        "url": "https://github.com/doujzc/computer-use-plugins/releases/download/runtime-06868a508b85-r1/macos-parent-arm64-06868a508b85.tar.gz",
+        "size": 4468785,
+        "sha256": "1253dc6ee8a70624bc9fa55fb070b6f93a3e6b15d2ba071f3a2fdb3543ac9ff1"
+      }
+    },
+    "windows-x64": {
+      "wheel": {
+        "file": "openjiuwen_computeruse-0.0.1-cp312-cp312-win_amd64.whl",
+        "url": "https://github.com/doujzc/computer-use-plugins/releases/download/runtime-06868a508b85-r1/openjiuwen_computeruse-0.0.1-cp312-cp312-win_amd64.whl",
+        "size": 5100048,
+        "sha256": "2ad57143bfc13f3b562b19136c5d60e06f6292e6ba1c98303f7259ea31988f3c"
+      }
+    }
+  }
+}
