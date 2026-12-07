@@ -24,6 +24,11 @@ def main():
             "openJiuwen Computer Use requires macOS on Apple Silicon or Windows x64."
         )
 
+    if sys.argv[1:2] == ["local-image-reader"]:
+        from host_images import main as run_reader
+
+        return run_reader(sys.argv[2:])
+
     from computer_use_mcp.server import cli
 
     cli()

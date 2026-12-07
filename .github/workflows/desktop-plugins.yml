@@ -30,6 +30,8 @@ jobs:
       - run: python tests/marketplace.py
       - name: Connect two clients to the released SDK
         run: python tests/stdio.py -- uv run --no-config --no-project --script runtime/desktop.py --no-allow-global-input
+      - name: Verify local image delivery and scoped cleanup
+        run: python tests/host_image_files.py -- uv run --no-config --no-project --script runtime/desktop.py
       - name: Operate a real Windows Forms window
         if: runner.os == 'Windows'
         run: python tests/windows_window.py -- uv run --no-config --no-project --script runtime/desktop.py --no-allow-global-input

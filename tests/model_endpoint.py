@@ -47,6 +47,7 @@ class Model:
         self.discoveries = 0
         self.finished = False
         self.completed_with_tool = False
+        self.verified = False
         model = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -216,7 +217,10 @@ class Model:
                     if token
                     else {}
                 )
-                if token and discovered_name:
+                native = isinstance(token, dict)
+                if native:
+                    args = token["arguments"]
+                elif token and discovered_name:
                     if batched:
                         args = {"calls": [{"name": discovered_name, "arguments": args}]}
                     else:
@@ -249,7 +253,11 @@ class Model:
                         if match and "AVAILABLE CAPABILITIES" in message["content"]:
                             content = match[1]
                             break
-                name = desktop[0] if desktop else ""
+                name = token["tool"] if native else (desktop[0] if desktop else "")
+                if native and name not in definitions:
+                    raise ValueError(
+                        f"Host did not advertise {name}. Available: {names}"
+                    )
                 if not name and model.discoveries < 4:
                     for helper in (
                         *(["tool_describe"] if batched and discovered_name else []),
@@ -278,6 +286,17 @@ class Model:
                         model.discoveries += 1
                         break
                 tool_call = bool(token or (name and not desktop))
+                if (
+                    model.finished
+                    and not model.completed_with_tool
+                    and "submit_and_exit" in names
+                ):
+                    name, args, tool_call = (
+                        "submit_and_exit",
+                        {"summary": content, "verified": model.verified},
+                        True,
+                    )
+                    model.completed_with_tool = True
                 if (
                     model.finished
                     and not model.completed_with_tool
@@ -420,7 +439,8 @@ class Model:
             ) from None
         return "\n".join(b["text"] for b in result if b["type"] == "text"), result
 
-    def finish(self):
+    def finish(self, *, verified=False):
+        self.verified = self.verified or verified
         self.finished = True
         self.steps.put(None)
 

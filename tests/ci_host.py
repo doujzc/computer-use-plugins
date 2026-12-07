@@ -20,6 +20,8 @@ def main():
             "opencode",
             "kimi",
             "qwen",
+            "cline",
+            "cursor",
             "junie",
             "hermes",
             "vscode",
@@ -48,7 +50,9 @@ def main():
             f"Could not locate native {args.name} binary in the installed package"
         )
     root = Path(__file__).resolve().parents[1]
-    if args.name == "codex":
+    if args.name == "cursor":
+        command = [sys.executable, root / "tests/cursor_registration.py"]
+    elif args.name == "codex":
         command = [sys.executable, root / "tests/codex_host.py"]
     elif args.name == "openclaw":
         command = [sys.executable, root / "tests/openclaw_host.py"]
@@ -82,14 +86,16 @@ def main():
             check=True,
         )
         (edition,) = (directory / "installed kit").iterdir()
-        if args.name == "vscode":
+        if args.name == "cursor":
+            config = edition / "config" / "mcp.json"
+        elif args.name == "vscode":
             config = edition / "config" / "vscode.json"
         elif args.name == "openclaw":
             config = edition / "config" / "openclaw-node.json"
         else:
             config = edition / "marketplace"
         command += [options[0].resolve(), config]
-        if windows:
+        if windows and args.name != "cursor":
             command.append("--windows-fixture")
         subprocess.run(command, check=True)
 

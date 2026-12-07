@@ -9,6 +9,7 @@ from contextlib import nullcontext
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from host_image_files import NativeReader
 from macos_window import check as macos_window
 from model_endpoint import Model
 from windows_window import check as windows_window
@@ -160,7 +161,8 @@ startup_wait_ms = 60000
                 )
                 snippet = Path(market).parent / "config" / "hermes.yaml"
                 (profile / "config.yaml").write_bytes(
-                    snippet.read_bytes() + b"\nagent:\n  image_input_mode: native\n"
+                    snippet.read_bytes()
+                    + b"\nmodel:\n  default: gpt-4o\n  provider: custom\n  supports_vision: true\nagent:\n  image_input_mode: native\n"
                 )
                 commands = []
                 args = [
@@ -212,7 +214,7 @@ startup_wait_ms = 60000
                 config = profile / "mcp.json"
                 env.update(CLINE_MCP_SETTINGS_PATH=str(config))
                 server = json.loads(
-                    (Path(market) / "plugins" / NAME / ".mcp.json").read_bytes()
+                    (Path(market).parent / "config" / "cline.json").read_bytes()
                 )["mcpServers"][NAME]
                 prefix = ["--config", str(profile), "--data-dir", str(profile / "data")]
                 commands = [
@@ -360,11 +362,14 @@ startup_wait_ms = 60000
                         "print('reused-token', acceptance_token)"
                     )
                     assert "reused-token 42" in second, second[:500]
+                    client = (
+                        NativeReader(model, "read_files") if host == "cline" else model
+                    )
                     if fixture:
-                        await macos_window(fixture, lambda: nullcontext(model))
+                        await macos_window(fixture, lambda: nullcontext(client))
                     if windows:
-                        await windows_window(lambda: nullcontext(model))
-                    model.finish()
+                        await windows_window(lambda: nullcontext(client))
+                    model.finish(verified=True)
                     if await asyncio.wait_for(child.wait(), 25):
                         raise RuntimeError(
                             f"{host} exited with code {child.returncode}"

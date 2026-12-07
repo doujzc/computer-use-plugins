@@ -1,6 +1,6 @@
 # 从宿主安装 Computer Use
 
-发行包支持 macOS 14 及以上的 Apple Silicon 和 Windows x64。下载对应系统的 ZIP 并完整解压。macOS 打开 `Install.command`，Windows 打开 `Install.cmd`。安装器自带 uv，首次联网准备 Python 和锁定的共享 SDK，并打开带有安装按钮的本地页面。macOS 在「系统设置 → 隐私与安全性」为启动工具的宿主授权辅助功能与屏幕录制。[下载发行包](https://github.com/doujzc/computer-use-plugins/releases/tag/desktop-plugins-v0.1.1)
+发行包支持 macOS 14 及以上的 Apple Silicon 和 Windows x64。下载对应系统的 ZIP 并完整解压。macOS 打开 `Install.command`，Windows 打开 `Install.cmd`。安装器自带 uv，首次联网准备 Python 和锁定的共享 SDK，并打开带有安装按钮的本地页面。macOS 在「系统设置 → 隐私与安全性」为启动工具的宿主授权辅助功能与屏幕录制。[下载发行包](https://github.com/doujzc/computer-use-plugins/releases/tag/desktop-plugins-v0.1.2)
 
 安装器输出本机的 `marketplace` 和 `config` 两个目录。配置中的绝对路径指向已经就绪的运行时。将下面的配置项合并到宿主已有配置，保留其他服务。
 
@@ -14,7 +14,7 @@
 | Google Antigravity | 执行 `agy plugin install "<marketplace目录>/plugins/openjiuwen-computer-use"`，在新会话的 `/mcp` 或桌面 Customizations 确认工具。IDE 也可将标准 `mcp.json` 的服务项导入 MCP 配置。[官方文档](https://antigravity.google/docs/build-plugins/) |
 | Claude Desktop / Cowork | 在桌面应用的 Settings → Extensions 选择下载的 `.mcpb` 本地扩展。它使用宿主管理的 uv。分别在聊天和 Cowork 会话查看已启用的工具。[官方文档](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop) |
 | OpenCode | 将 `opencode.json` 的 `mcp` 项合并到本地项目或用户配置，执行 `opencode mcp list`。桌面应用打开同一个项目。[官方文档](https://opencode.ai/docs/mcp-servers/) |
-| Cline | 在 MCP Servers 的配置页打开 `cline_mcp_settings.json`，加入 `config/mcp.json` 中的服务。[官方文档](https://docs.cline.bot/mcp/configuring-mcp-servers) |
+| Cline | 在 MCP Servers 的配置页打开 `cline_mcp_settings.json`，加入 `config/cline.json` 中的服务。截图回执提供路径，Agent 用宿主的 `read_files` 读取原图。[官方文档](https://docs.cline.bot/mcp/configuring-mcp-servers) |
 | TRAE 中国版 | 点击安装页的 TRAE 中国版，在 IDE 的 MCP 面板核对启动命令并确认。[官方文档](https://docs.trae.cn/ide_mcp-server-install-links) |
 | WorkBuddy | 在本地工作环境的 MCP 设置导入 `config/mcp.json` 的服务。已配置同名桌面工具时，核对提供方为 `openjiuwen-computer-use`。[官方文档](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Plug-In) |
 | Kimi Code | 将 `config/mcp.json` 的服务合并到 `~/.kimi-code/mcp.json`，或放到项目的 `.kimi-code/mcp.json`。CLI 和桌面版分别打开新会话。[官方文档](https://www.kimi.com/code/docs/en/kimi-code-desktop/settings-and-extensions.html) |
@@ -24,12 +24,14 @@
 | Kiro | CLI 执行 `kiro-cli powers install "<marketplace目录>/plugins/openjiuwen-computer-use"`。IDE 从 Powers 导入同一目录。该目录包含 Agent Plugins 清单、激活关键词和 MCP 配置。[官方文档](https://kiro.dev/docs/powers/create/) |
 | JetBrains Junie | 将标准 `mcp.json` 的服务并入用户或项目的 `.junie/mcp/mcp.json`。在 CLI 和 IDE 中分别启用。[官方文档](https://junie.jetbrains.com.cn/docs/junie-cli-mcp-configuration.html) |
 | OpenClaw | 在**目标桌面节点**安装 ZIP，将 `openclaw-node.json` 的 `nodeHost.mcp.servers` 项加入该节点的 `openclaw.json`，重新连接节点。在 Gateway 选择这台已配对节点提供的工具。节点和 Gateway 都支持 MCP Apps 时可启用其预览入口。[官方文档](https://docs.openclaw.ai/nodes/mcp-and-skills) |
-| JiuwenSwarm / WorkSwarm | 上游 v0.2.8 自带桌面操作子 Agent。要使用这里固定的 SDK，在目标桌面上的 `config/config.yaml` 中合并 `jiuwenswarm.yaml` 的 `mcp.servers` 项，在会话中挂载该连接。[官方文档](https://github.com/openJiuwen-ai/jiuwenswarm/blob/develop/docs/en/MCPConfiguration.md) |
+| JiuwenSwarm / WorkSwarm | 把 `jiuwenswarm.yaml` 的 `mcp.servers` 项合并到桌面端的 `config/config.yaml`，在对话中挂载该服务。视觉模型可通过 `react.enable_read_image_multimodal: true` 启用原生图像输入，Agent 用 `read_file` 读取回执中的截图。[官方文档](https://github.com/openJiuwen-ai/jiuwenswarm/blob/v0.2.8/docs/en/MCPConfiguration.md) |
 | DSH | 从普通版发行页下载 `.tgz`，在 DSH 的插件管理中安装并打开新对话。开发版和普通版在同一配置中选择一个提供工具。[DSH 普通版 0.6.0](https://github.com/doujzc/dsh-computer-use-openjiuwen/releases/tag/v0.6.0) |
 
 已安装 uv 的用户可在支持 Git 市场的宿主把上表的本地 marketplace 目录替换为 `doujzc/computer-use-plugins`。Git 版本使用固定提交的启动脚本。首次获取 SDK 需要联网。
 
 工具名为 `computer_use`，有些宿主会在工具名前加服务名。先让 Agent 读取一个已经打开的应用，再让它在同一会话使用刚才的应用对象。同一条 MCP 连接可以复用变量；各宿主对对话和连接的对应关系分别实测。支持画中画的界面使用宿主提供的预览入口，纯 CLI 直接返回观察和截图。[各入口的核验进度](VERIFICATION.md)
+
+Cline 和 WorkSwarm 的专用配置会在本机临时目录保存当前连接最近八次带图回执。重置连接或正常退出时清理。每张截图保留自己的窗口说明和像素尺寸。WorkSwarm 的文件读取器可能缩小大图，读图所得坐标须按回执的宽高换回原图位置。
 
 ## 卸载和重装
 

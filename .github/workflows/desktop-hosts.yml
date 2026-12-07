@@ -9,7 +9,7 @@ on:
         default: windows-2025
       host:
         type: choice
-        options: [all, vscode, junie, hermes, openclaw, dsh]
+        options: [all, vscode, junie, hermes, openclaw, dsh, cline, cursor]
         default: all
 
 permissions:
@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        host: ${{ fromJSON(inputs.host == 'all' && '["vscode","junie","hermes","openclaw","dsh"]' || format('["{0}"]', inputs.host)) }}
+        host: ${{ fromJSON(inputs.host == 'all' && '["vscode","junie","hermes","openclaw","dsh","cline","cursor"]' || format('["{0}"]', inputs.host)) }}
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 20
     steps:
@@ -31,12 +31,15 @@ jobs:
         with:
           python-version: ${{ matrix.host == 'hermes' && '3.14' || '3.12' }}
       - uses: actions/setup-node@v7
-        if: matrix.host == 'openclaw' || matrix.host == 'dsh'
+        if: matrix.host == 'openclaw' || matrix.host == 'dsh' || matrix.host == 'cline'
         with:
           node-version: 24
       - name: Install the published OpenClaw Gateway and node host
         if: matrix.host == 'openclaw'
         run: npm install --prefix .host --no-audit --no-fund openclaw@2026.12.4
+      - name: Install Cline CLI
+        if: matrix.host == 'cline'
+        run: npm install --prefix .host --no-audit --no-fund cline@3.0.76
       - name: Run the released DSH bundle in the official host
         if: matrix.host == 'dsh'
         shell: pwsh
@@ -47,7 +50,8 @@ jobs:
           $archive = Join-Path $env:RUNNER_TEMP 'dsh-openjiuwen-computer-use-0.6.0.tgz'
           Invoke-WebRequest -Uri 'https://github.com/doujzc/dsh-computer-use-openjiuwen/releases/download/v0.6.0/dsh-openjiuwen-computer-use-0.6.0.tgz' -OutFile $archive
           if ((Get-FileHash $archive).Hash -ne '5199fda072df2a2852060295dafb69b82ea7040d3348bae5161403f32257161f') { throw 'DSH bundle digest mismatch' }
-          $platformArgs = if ($IsWindows) { @('--windows-fixture') } else { @() }
+          $platformArgs = @()
+          if ($IsWindows) { $platformArgs += '--windows-fixture' }
           python tests/dsh_conversation.py .host/node_modules/@deepseek-ai/dsh/lib/bin.js $archive @platformArgs
       - uses: actions/checkout@v7
         if: matrix.host == 'hermes'
@@ -76,6 +80,23 @@ jobs:
           if ($env:TEST_HOST -eq 'hermes') {
             $exe = if ($IsWindows) { 'Scripts/hermes.exe' } else { 'bin/hermes' }
             $binary = (Resolve-Path (Join-Path '.host/hermes/.venv' $exe)).Path
+          } elseif ($env:TEST_HOST -eq 'cursor') {
+            $url = 'https://downloads.cursor.com/lab/2026.12.04-3564be9'
+            if ($IsWindows) {
+              $archive = Join-Path $env:RUNNER_TEMP 'cursor.zip'
+              Invoke-WebRequest "$url/windows/x64/agent-cli-package.zip" -OutFile $archive
+              Expand-Archive -Path $archive -DestinationPath $dest
+              $binary = Join-Path $dest 'dist-package/cursor-agent.ps1'
+            } else {
+              $archive = Join-Path $env:RUNNER_TEMP 'cursor.tar.gz'
+              Invoke-WebRequest "$url/darwin/arm64/agent-cli-package.tar.gz" -OutFile $archive
+              New-Item -ItemType Directory -Path $dest | Out-Null
+              tar -xzf $archive -C $dest
+              $binary = Join-Path $dest 'dist-package/cursor-agent'
+            }
+          } elseif ($env:TEST_HOST -eq 'cline') {
+            $executable = if ($IsWindows) { 'cli-windows-x64/bin/cline.exe' } else { 'cli-darwin-arm64/bin/cline' }
+            $binary = (Resolve-Path (Join-Path '.host/node_modules/@cline' $executable)).Path
           } elseif ($env:TEST_HOST -eq 'openclaw') {
             $binary = (Resolve-Path '.host/node_modules/openclaw/openclaw.mjs').Path
           } elseif ($env:TEST_HOST -eq 'junie') {

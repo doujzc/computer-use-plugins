@@ -15,7 +15,7 @@ from pathlib import Path
 
 from configs import configure_marketplace, render
 
-EDITION = "0.1.1"
+EDITION = "0.1.2"
 
 
 def install(base):
@@ -27,7 +27,7 @@ def install(base):
         with tempfile.TemporaryDirectory(prefix=".install-", dir=base) as stage:
             content = Path(stage) / "desktop"
             content.mkdir()
-            for name in (uv, "desktop.py", "LICENSE-uv"):
+            for name in (uv, "desktop.py", "host_images.py", "LICENSE-uv"):
                 shutil.copy2(source / name, content / name)
             shutil.copytree(source / "marketplace", content / "marketplace")
             config = render(

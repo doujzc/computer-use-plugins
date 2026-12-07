@@ -24,6 +24,14 @@ def render(directory, command, script):
     wrapped = {"mcpServers": {NAME: server}}
     write_json(directory / "mcp.json", wrapped)
     write_json(
+        directory / "cline.json",
+        {
+            "mcpServers": {
+                NAME: {**server, "args": [*args, "local-image-reader", "read_files"]}
+            }
+        },
+    )
+    write_json(
         directory / "vscode.json",
         {"servers": {NAME: {"type": "stdio", **server}}},
     )
@@ -56,9 +64,12 @@ def render(directory, command, script):
         f"mcp_servers:\n  {NAME}:\n    command: {exe}\n    args: {argv}\n",
         encoding="utf-8",
     )
+    swarm_args = json.dumps(
+        [*args, "local-image-reader", "read_file"], ensure_ascii=False
+    )
     (directory / "jiuwenswarm.yaml").write_text(
         f"mcp:\n  servers:\n    - name: {NAME}\n      enabled: true\n      transport: stdio\n"
-        f"      command: {exe}\n      args: {argv}\n",
+        f"      command: {exe}\n      args: {swarm_args}\n",
         encoding="utf-8",
     )
     compact = json.dumps(server, separators=(",", ":"), ensure_ascii=False)

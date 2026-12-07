@@ -17,7 +17,7 @@ ASSETS = {
     "uv-x86_64-pc-windows-msvc.zip": "4c4d49d8738847d9b71ba319e49a5688c93eac0fe6204b1df24e98528dddf39a",
     "LICENSE-uv": "860e3d7a86b84e6a7012c7a635fc64df475cebc6cce34dfeb73a5982ec58176c",
 }
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 
 
 def asset(name, cache):
@@ -63,7 +63,12 @@ def portable(out, cache, windows):
     with zipfile.ZipFile(filename, "w") as bundle:
         put(bundle, "uv.exe" if windows else "uv", binary, True)
         put(bundle, "LICENSE-uv", asset("LICENSE-uv", cache))
-        for path in ("runtime/desktop.py", "packaging/install.py", "hosts/configs.py"):
+        for path in (
+            "runtime/desktop.py",
+            "runtime/host_images.py",
+            "packaging/install.py",
+            "hosts/configs.py",
+        ):
             put(bundle, Path(path).name, (ROOT / path).read_bytes())
         for directory in (".agents", ".claude-plugin", ".cursor-plugin", "plugins"):
             for path in sorted((ROOT / directory).rglob("*")):
@@ -128,6 +133,9 @@ def mcpb(out):
         put(bundle, "manifest.json", json.dumps(manifest, indent=2))
         put(bundle, "pyproject.toml", project)
         put(bundle, "src/desktop.py", entry)
+        put(
+            bundle, "src/host_images.py", (ROOT / "runtime/host_images.py").read_bytes()
+        )
         put(
             bundle,
             "README.md",
