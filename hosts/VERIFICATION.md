@@ -1,11 +1,25 @@
 # 宿主验收记录
 
-共享 SDK 固定 `06868a508b8528948a3ef4127c53a8c6aa34a572`。原生驱动、MCP 协商、宿主实际分发、画中画显示分别记录。下表的宿主安装说明与发行就绪程度分开维护。
+共享 SDK 固定在上游 `06868a508b8528948a3ef4127c53a8c6aa34a572`。下列对话测试从宿主实际安装的工具发起，使用本机确定性的模型端点发出调用并检查宿主返回给模型的内容。测试不衡量商用模型理解自然语言的能力。单独列出的配置检查只说明安装入口可用。
 
-| 入口 | 已取得的证据 | 仍需验收 |
-| --- | --- | --- |
-| Codex CLI / app-server（macOS arm64，0.174.0-alpha.17） | 新配置安装市场和插件，从插件提供方调用工具。取得目标窗口 PNG，目标只收到一对 down/up，相邻和同进程对照控件保持零次，前台保持原值。两段对话分别保留变量，重置第一段后第二段仍可复用。[可复现实验](../tests/codex_host.py) | Codex 桌面对话画中画、Windows 宿主 |
-| Claude Code（macOS arm64，2.1.337） | 官方 CLI 验证插件清单并在独立用户配置完成市场安装 | 宿主内真实桌面操作、会话行为 |
-| GitHub Copilot CLI（macOS arm64，1.0.121） | 独立配置安装市场；`copilot mcp list` 在 Plugin servers 下识别本插件，可与内置 Computer Use 区分 | 宿主内真实桌面操作、会话行为 |
-| 通用 stdio（原生 macOS arm64、Windows x64） | 枚举桌面应用、复用变量、重置连接 A 后 B 的变量可用。有 MCP Apps 能力时提供预览资源，普通客户端只收到工具。[双系统运行](https://github.com/doujzc/computer-use-plugins/actions/runs/47824823965) | 各宿主 UI 和会话生命周期单独验收 |
-| 其余入口 | 已提供的具体配置与包见[安装表](README.md) | 分宿主记录实际安装、目标和对照窗口、会话以及支持的预览行为 |
+## 已经过宿主执行的操作
+
+macOS 用独立测试窗口记录 mouseDown 和 mouseUp，并检查相邻控件、同进程另一窗口和用户前台。Windows 用 Windows Forms 的目标、相邻按钮和同名对照窗口分别计数。下表的「一次点击」均通过实际接收者检查。字节数是其中一次验收的截图大小。
+
+| 入口 | macOS Apple Silicon | Windows x64 | 画中画或限制 |
+| --- | --- | --- | --- |
+| DSH 普通版 0.6.0，DSH 0.2.2-rc.5 | 真实 DSH 会话的四次工具调用通过。模型复用变量、收到 8,794 字节 WebP，并一次点击目标 | 原生会话、取消与预览组件通过 CI，桌面端真实对话待测 | 从发布包启动的 DSH Web 对话展示了 300 × 222 的测试窗口。拖动、放大、关闭、重新显示和回合结束收起均通过。[发行与验收](https://github.com/doujzc/dsh-computer-use-openjiuwen/releases/tag/v0.6.0) |
+| Claude Code 2.1.337 | 从新配置安装，模型收到 7,549 字节 PNG，一次点击目标，变量复用 | 真实 CLI 对话收到 PNG，一次点击目标，两个对照计数为零 | CLI 不显示浮窗。[Windows 作业](https://github.com/doujzc/computer-use-plugins/actions/runs/47832503213/job/146674759118) |
+| GitHub Copilot CLI 1.0.121 | 真实 CLI 对话收到 7,107 字节 PNG，一次点击目标，变量复用 | 真实 CLI 对话收到 PNG，一次点击目标，两个对照计数为零 | 自带密钥且模型支持视觉时，设置 `COPILOT_PROVIDER_VISION=true`。未设置时，CLI 会把图片替换成文字说明。[Windows 作业](https://github.com/doujzc/computer-use-plugins/actions/runs/47832503213/job/146674759415) |
+| OpenCode CLI 1.19.6 | 真实 CLI 对话收到 7,129 字节 PNG，一次点击目标，变量复用 | 真实 CLI 对话收到 2,975 字节 PNG，一次点击目标，两个对照计数为零 | 自定义模型配置的 `modalities.input` 需声明 `image`。桌面客户端另验。[Windows 作业](https://github.com/doujzc/computer-use-plugins/actions/runs/47832503213/job/146674759191) |
+| Kimi Code CLI 2.9.1 | 真实 CLI 从独立的 `KIMI_CODE_HOME/mcp.json` 加载工具，模型收到 7,047 字节 PNG，一次点击目标，变量复用 | 待验 | 使用声明了图像输入的模型。Kimi Code 桌面版另验。[会话测试](../tests/chat_host.py) |
+| WorkBuddy 5.11.3 自带执行引擎 CodeBuddy 2.176.0 | 用应用自带的引擎加载安装包配置，模型收到 7,394 字节 PNG，一次点击目标，变量复用 | 待验 | 测试显式让引擎在第一轮加载 MCP。桌面聊天界面的工具发现与预览另验。[会话测试](../tests/chat_host.py) |
+| Codex app-server 0.174.0-alpha.17 | 从全新市场安装。按插件 ID 定位服务，取得真实 PNG，一次点击目标。重置 A 后 B 的变量仍可用 | 0.174.0 命令行成功安装，独立会话的服务发现仍在核验 | Codex 桌面的预览另验。[会话和隔离测试](../tests/codex_host.py) |
+| GitHub Copilot 的 VS Code 1.148.0 工具入口 | 独立配置通过 `--add-mcp` 安装。从真实扩展宿主的 `vscode.lm.invokeTool` 确认了服务专属标记、应用枚举与变量复用。此机 VS Code 进程获取的测试窗口标题为空，图像和点击尚待该宿主的系统授权验收 | 待验 | 这个测试直接调用 VS Code 模型工具 API，聊天面板呈现另验 |
+
+## 安装、协议与待验入口
+
+- macOS 与 Windows 原生 SDK 通过两个独立 MCP 客户端测试。两条连接的变量独立，重置其中一条后另一条可继续使用。公开 macOS 包使用可继承宿主权限的驱动。Windows 另行通过了原生窗口截图与目标按钮的单击测试。[独立连接](https://github.com/doujzc/computer-use-plugins/actions/runs/47824823965) · [真实窗口](https://github.com/doujzc/computer-use-plugins/actions/runs/47826949331)
+- MCP Apps 测试分别使用支持和未声明 UI 能力的客户端。前者收到预览资源，后者只收到工具。显示为画中画需要宿主提供对应的显示模式。没有看到真实对话窗口的宿主不会登记为画中画通过。[协议测试](../tests/stdio.py)
+- Google Antigravity CLI 1.5.25 通过本地包验证。实际安装命令报告 1 个 MCP 服务，插件列表显示已启用。首次对话要求 Google 登录。
+- Claude Desktop / Cowork 的 `.mcpb` 已经用官方打包工具验证和解包。桌面聊天和 Cowork 分别验收。Cursor、Cline、TRAE、Qwen、Qoder、OpenClaw、Hermes、Kiro、Junie、JiuwenSwarm 的安装配置及各自验证状态持续更新。[宿主安装说明](README.md)

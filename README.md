@@ -12,4 +12,5 @@
 
 | Agent | 支持平台 | 功能 | 使用与反馈 |
 | --- | --- | --- | --- |
+| [DeepSeek Harness · openJiuwen Computer Use](https://github.com/doujzc/dsh-computer-use-openjiuwen) | macOS Apple Silicon、Windows x64 | 对话操作、同会话变量和可拖动缩放的画中画 | [下载普通版](https://github.com/doujzc/dsh-computer-use-openjiuwen/releases/tag/v0.6.0) · [验收范围](hosts/VERIFICATION.md) |
 | [DeepSeek Harness · openJiuwen Computer Use-dev](https://github.com/doujzc/dsh-computer-use-openjiuwen-dev) | macOS 14+（Apple Silicon）、Windows（x64） | 对话桌面操作与画中画。开发版另带 SDK 切换、诊断和操作监控台 | [安装说明](https://github.com/doujzc/dsh-computer-use-openjiuwen-dev#安装) · [下载开发版](https://github.com/doujzc/dsh-computer-use-openjiuwen-dev/releases/latest) · [反馈问题](https://github.com/doujzc/dsh-computer-use-openjiuwen-dev/issues) |

@@ -25,7 +25,7 @@
 | JetBrains Junie | 将标准 `mcp.json` 的服务并入用户或项目的 `.junie/mcp/mcp.json`。在 CLI 和 IDE 中分别启用。[官方文档](https://junie.jetbrains.com.cn/docs/junie-cli-mcp-configuration.html) |
 | OpenClaw | 在**目标桌面节点**安装 ZIP，将 `openclaw-node.json` 的 `nodeHost.mcp.servers` 项加入该节点的 `openclaw.json`，重新连接节点。在 Gateway 选择这台已配对节点提供的工具。节点和 Gateway 都支持 MCP Apps 时可启用其预览入口。[官方文档](https://docs.openclaw.ai/nodes/mcp-and-skills) |
 | JiuwenSwarm / WorkSwarm | 上游 v0.2.8 自带桌面操作子 Agent。要使用这里固定的 SDK，在目标桌面上的 `config/config.yaml` 中合并 `jiuwenswarm.yaml` 的 `mcp.servers` 项，在会话中挂载该连接。[官方文档](https://github.com/openJiuwen-ai/jiuwenswarm/blob/develop/docs/en/MCPConfiguration.md) |
-| DSH | 当前已发布的开发版有对话操作和画中画。普通版单独跟踪。[DSH 开发版](https://github.com/doujzc/dsh-computer-use-openjiuwen-dev) |
+| DSH | 从普通版发行页下载 `.tgz`，在 DSH 的插件管理中安装并打开新对话。开发版和普通版在同一配置中选择一个提供工具。[DSH 普通版 0.6.0](https://github.com/doujzc/dsh-computer-use-openjiuwen/releases/tag/v0.6.0) |
 
 已安装 uv 的用户可在支持 Git 市场的宿主把上表的本地 marketplace 目录替换为 `doujzc/computer-use-plugins`。Git 版本使用固定提交的启动脚本。首次获取 SDK 需要联网。
 
