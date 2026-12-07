@@ -30,14 +30,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $tmp = $env:RUNNER_TEMP
-          $kit = Join-Path $tmp 'kit.zip'
-          Invoke-WebRequest 'https://github.com/doujzc/computer-use-plugins/releases/download/desktop-plugins-v0.1.3/openjiuwen-desktop-windows-x64-0.1.3.zip' -OutFile $kit
-          if ((Get-FileHash $kit).Hash -ne '2b46ca45dba07f9db0e5b7f75a57b1b52c090e2360b070ec82059de50bdc4d3f') { throw 'Portable release digest mismatch' }
-          $unpacked = Join-Path $tmp 'unpacked'
-          Expand-Archive $kit $unpacked
-          $install = Join-Path $tmp 'installed kit'
-          & "$unpacked/uv.exe" run --no-config --no-project --script "$unpacked/install.py" --prefix $install
-          if ($LASTEXITCODE) { throw 'Portable installation failed' }
+          $kit = & ./tests/install_published_kit.ps1 -Directory $tmp
           if ($env:TEST_HOST -eq 'antigravity') {
             $bin = Join-Path $tmp 'agy.exe'
             Invoke-WebRequest 'https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.25-4542227695927296/windows-x64/cli_windows_x64.exe' -OutFile $bin
@@ -57,4 +50,4 @@ jobs:
             if ($LASTEXITCODE) { throw 'Qoder install failed' }
             $bin = (Resolve-Path '.host/node_modules/@qoder-ai/qodercli/bundle/qoder-npm-dispatcher.cjs').Path
           }
-          python tests/host_registration.py $env:TEST_HOST $bin "$install/0.1.3"
+          python tests/host_registration.py $env:TEST_HOST $bin $kit

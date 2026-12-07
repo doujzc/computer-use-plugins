@@ -1,0 +1,29 @@
+name: WorkBuddy desktop conversation
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.59.0
+      - name: Open the signed desktop app with a loopback vision model and the released MCP
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dest = Join-Path $env:RUNNER_TEMP 'workbuddy'
+          $kit = & ./tests/install_published_kit.ps1 -Directory $env:RUNNER_TEMP
+          $engine = & ./tests/install_desktop_host.ps1 -Name workbuddy -Destination $dest
+          $bin = Get-ChildItem -Path $dest -Recurse -Filter 'WorkBuddy.exe' -File | Sort-Object { $_.FullName.Length } | Select-Object -First 1
+          if (-not $bin) { throw 'No desktop executable in the WorkBuddy installation' }
+          Get-Process -Name WorkBuddy -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($dest + '\', [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force
+          python tests/workbuddy_desktop.py $bin.FullName "$kit/config/mcp.json"
