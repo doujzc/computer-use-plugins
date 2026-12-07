@@ -56,6 +56,7 @@ def main():
             "workswarm",
             "workbuddy",
             "opencode-desktop",
+            "kimi-desktop",
         ),
     )
     parser.add_argument("node_modules", type=Path, nargs="?")
@@ -90,6 +91,8 @@ def main():
         command = [sys.executable, root / "tests/vscode_host.py"]
     elif args.name == "workswarm":
         command = [sys.executable, root / "tests/workswarm_conversation.py"]
+    elif args.name == "kimi-desktop":
+        command = [sys.executable, root / "tests/kimi_desktop.py"]
     elif args.name == "opencode-desktop":
         command = [sys.executable, root / "tests/opencode_desktop.py"]
     else:
@@ -127,6 +130,8 @@ def main():
             config = edition / "config" / "openclaw-node.json"
         elif args.name == "workswarm":
             config = edition / "config" / "jiuwenswarm.yaml"
+        elif args.name == "kimi-desktop":
+            config = edition / "config" / "mcp.json"
         elif args.name == "opencode-desktop":
             config = edition / "config" / "opencode.json"
             os.environ["UV_CACHE_DIR"] = subprocess.check_output(

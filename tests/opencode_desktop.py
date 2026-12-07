@@ -13,6 +13,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import urlencode
 
+import desktop_ui
 from macos_window import check as macos_window
 from model_endpoint import Model
 from windows_window import check as windows_window
@@ -22,28 +23,7 @@ PROMPT = "Use the installed openJiuwen desktop tool for the local acceptance tas
 
 def send(binary, process, root, workspace, env):
     windows = os.name == "nt"
-    if windows:
-        control = [
-            "powershell.exe",
-            "-NoProfile",
-            "-ExecutionPolicy",
-            "RemoteSigned",
-            "-File",
-            str(Path(__file__).with_name("opencode_ui.ps1")),
-            str(process.pid),
-        ]
-    else:
-        helper = root / "opencode-ui"
-        subprocess.run(
-            [
-                "swiftc",
-                str(Path(__file__).with_name("opencode_ui.swift")),
-                "-o",
-                helper,
-            ],
-            check=True,
-        )
-        control = [str(helper), str(process.pid)]
+    control = desktop_ui.command(root, process.pid)
     link = "opencode://new-session?" + urlencode(
         {"directory": str(workspace), "prompt": PROMPT}
     )
@@ -55,16 +35,7 @@ def send(binary, process, root, workspace, env):
             raise RuntimeError(
                 f"OpenCode exited before the conversation: {process.returncode}"
             )
-        view = subprocess.run(
-            control,
-            check=False,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=20,
-        )
-        visible = {line.strip() for line in view.stdout.splitlines()}
+        visible = desktop_ui.labels(control)
         if not opened and len(visible) > 2:
             command = (
                 [str(binary), link]
@@ -83,7 +54,7 @@ def send(binary, process, root, workspace, env):
                 None,
             )
             if str(workspace) in visible and confirm:
-                subprocess.run([*control, confirm], check=True, timeout=12)
+                desktop_ui.action(control, confirm)
             elif PROMPT in visible and any(
                 "Local acceptance" in value for value in visible
             ):
@@ -91,7 +62,7 @@ def send(binary, process, root, workspace, env):
                     (s for s in ("Send", "Send message", "发送") if s in visible), None
                 )
                 if button:
-                    subprocess.run([*control, button], check=True, timeout=12)
+                    desktop_ui.action(control, button)
                     return
         time.sleep(0.6)
     raise RuntimeError(

@@ -1,4 +1,4 @@
-param([int]$AppPid, [string]$Press)
+param([int]$AppPid, [string]$Press, [string]$Field, [string]$Text)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -11,6 +11,18 @@ foreach ($window in $windows) {
     foreach ($element in $elements) {
         $name = $element.Current.Name
         if ($Press) {
+            if ($Press -ceq 'input' -and $name -ceq $Field) {
+                $value = $null
+                if ($element.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern, [ref]$value) -and -not $value.Current.IsReadOnly) {
+                    $value.SetValue($Text)
+                } else {
+                    $element.SetFocus()
+                    if (-not $element.Current.HasKeyboardFocus) { throw 'The isolated composer did not receive keyboard focus' }
+                    Add-Type -AssemblyName System.Windows.Forms
+                    [Windows.Forms.SendKeys]::SendWait($Text)
+                }
+                exit 0
+            }
             if ($element.Current.ControlType -eq [Windows.Automation.ControlType]::Button -and $name -ceq $Press) {
                 $element.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
                 exit 0
