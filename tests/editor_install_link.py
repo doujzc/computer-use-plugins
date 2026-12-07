@@ -10,6 +10,7 @@ import signal
 import subprocess
 import sys
 import time
+from contextlib import suppress
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -160,7 +161,14 @@ def verify(editor, binary, config):
         finally:
             if process.poll() is None:
                 if mac:
-                    os.killpg(process.pid, signal.SIGTERM)
+                    # Only this disposable editor and its children share this group.
+                    with suppress(ProcessLookupError):
+                        os.killpg(process.pid, signal.SIGTERM)
+                    try:
+                        process.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        with suppress(ProcessLookupError):
+                            os.killpg(process.pid, signal.SIGKILL)
                 else:
                     subprocess.run(
                         ["taskkill", "/PID", str(process.pid), "/T", "/F"],
