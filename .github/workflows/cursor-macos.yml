@@ -1,0 +1,32 @@
+name: Cursor macOS installation link
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  import:
+    runs-on: macos-26
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.59.0
+      - name: Import the portable configuration into the signed macOS editor
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 2 -o Cursor.dmg https://downloads.cursor.com/production/b4e9523beb0e43cb5d43c9f131b378ae54351879/darwin/arm64/Cursor-darwin-arm64.dmg
+          echo '00046448ee1ab7f622df92cac327230f64a9ec32d783bb6e6b0bb30ab98e8c12  Cursor.dmg' | shasum -a 256 -c -
+          mkdir cursor-dmg
+          hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/cursor-dmg" Cursor.dmg
+          trap 'hdiutil detach "$RUNNER_TEMP/cursor-dmg" || true' EXIT
+          codesign --verify --strict cursor-dmg/Cursor.app
+          /usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' cursor-dmg/Cursor.app/Contents/Info.plist
+          python "$GITHUB_WORKSPACE/packaging/build.py" dist --asset-cache assets
+          unzip -q dist/openjiuwen-desktop-macos-arm64-*.zip -d kit
+          kit/uv run --no-config --no-project --script kit/install.py --prefix "$RUNNER_TEMP/Desktop Plugins"
+          python "$GITHUB_WORKSPACE/tests/cursor_macos.py" cursor-dmg/Cursor.app "$RUNNER_TEMP/Desktop Plugins/"*/config

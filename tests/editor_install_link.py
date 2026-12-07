@@ -15,11 +15,7 @@ import desktop_ui
 NAME = "openjiuwen-computer-use"
 
 
-def verify(editor, binary, config):
-    if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted" or os.name != "nt":
-        raise RuntimeError(
-            "The editor may write the user MCP configuration. Run on a disposable hosted Windows user."
-        )
+def installation_link(editor, config):
     scheme = "trae-cn" if editor == "trae" else "cursor"
     link = html.unescape(
         re.search(
@@ -28,6 +24,15 @@ def verify(editor, binary, config):
         )[1]
     )
     expected = json.loads((config / "mcp.json").read_bytes())["mcpServers"][NAME]
+    return link, expected
+
+
+def verify(editor, binary, config):
+    if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted" or os.name != "nt":
+        raise RuntimeError(
+            "The editor may write the user MCP configuration. Run on a disposable hosted Windows user."
+        )
+    link, expected = installation_link(editor, config)
     with TemporaryDirectory(prefix="editor-install-") as tmp:
         root = Path(tmp)
         profile = root / "profile"
