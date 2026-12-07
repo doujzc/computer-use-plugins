@@ -1,0 +1,185 @@
+"""Verify the installed MCP through the genuine VS Code Agent chat using its offline BYOK provider."""
+
+import argparse
+import asyncio
+import json
+import os
+import re
+from contextlib import nullcontext
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from model_endpoint import Model
+from playwright.async_api import async_playwright
+from windows_window import check as windows_window
+
+PROMPT = "Use the installed openJiuwen tool to observe and operate the local verification window."
+
+
+async def verify(binary, config):
+    with TemporaryDirectory(prefix="vscode-byok-", ignore_cleanup_errors=True) as tmp:
+        root = Path(tmp)
+        user = root / "profile/User"
+        project = root / "workspace"
+        user.mkdir(parents=True)
+        project.mkdir()
+        model = Model()
+        (user / "settings.json").write_text(
+            json.dumps(
+                {
+                    "workbench.startupEditor": "none",
+                    "telemetry.telemetryLevel": "off",
+                    "chat.mcp.autostart": "always",
+                    "chat.editor.localAgent.enabled": True,
+                    "chat.defaultToCopilotHarness": False,
+                    "chat.editor.preferCopilotHarness": False,
+                    "extensions.autoUpdate": False,
+                    "update.mode": "none",
+                }
+            )
+        )
+        (user / "chatLanguageModels.json").write_text(
+            json.dumps(
+                [
+                    {
+                        "vendor": "customendpoint",
+                        "name": "Local desktop verification",
+                        "apiKey": "local-fixture",
+                        "apiType": "messages",
+                        "models": [
+                            {
+                                "id": "claude-sonnet-4-6",
+                                "name": "Local desktop verification",
+                                "url": model.url + "/v1/messages",
+                                "toolCalling": True,
+                                "vision": True,
+                                "maxInputTokens": 200000,
+                                "maxOutputTokens": 8192,
+                            }
+                        ],
+                    }
+                ]
+            )
+        )
+        (user / "mcp.json").write_bytes(config.read_bytes())
+        extension = Path(__file__).with_name("vscode").resolve()
+        env = dict(
+            os.environ,
+            OPENJIUWEN_ACCEPTANCE_DIRECTORY=tmp,
+            OPENJIUWEN_ACCEPTANCE_PROMPT=PROMPT,
+        )
+        child = await asyncio.create_subprocess_exec(
+            str(binary),
+            f"--user-data-dir={user.parent}",
+            f"--extensions-dir={root / 'extensions'}",
+            f"--extensionDevelopmentPath={extension}",
+            f"--extensionTestsPath={extension / 'chat.cjs'}",
+            "--remote-debugging-address=127.0.0.1",
+            "--remote-debugging-port=0",
+            "--disable-workspace-trust",
+            "--skip-welcome",
+            "--skip-release-notes",
+            "--new-window",
+            "--locale=en",
+            str(project),
+            cwd=project,
+            env=env,
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+
+        def check():
+            if (root / "error.txt").exists():
+                raise RuntimeError((root / "error.txt").read_text())
+            if child.returncode is not None:
+                raise RuntimeError(
+                    f"Editor exited {child.returncode} before chat confirmation"
+                )
+
+        try:
+            async with asyncio.timeout(90):
+                port = user.parent / "DevToolsActivePort"
+                while not port.exists():
+                    check()
+                    await asyncio.sleep(0.3)
+            async with async_playwright() as p:
+                browser = await p.chromium.connect_over_cdp(
+                    "http://127.0.0.1:" + port.read_text().splitlines()[0]
+                )
+                page = browser.contexts[0].pages[0]
+                try:
+                    async with asyncio.timeout(90):
+                        while not (root / "provider.json").exists():
+                            check()
+                            await asyncio.sleep(0.35)
+                    print(
+                        "Actual VS Code chat provider:",
+                        (root / "provider.json").read_text(),
+                        flush=True,
+                    )
+                    await page.get_by_text(PROMPT, exact=False).first.wait_for(
+                        state="visible", timeout=35000
+                    )
+
+                    async def approve():
+                        while True:
+                            button = page.get_by_role(
+                                "button",
+                                name=re.compile(
+                                    r"^(Allow|Allow Once|Allow once|Continue)$"
+                                ),
+                            ).first
+                            if await button.is_visible():
+                                await button.click(timeout=2500)
+                            await asyncio.sleep(0.3)
+
+                    approval = asyncio.create_task(approve())
+                    try:
+                        first, _ = await model.execute(
+                            "v=42\nprint('directory',isinstance(computer.list_apps(),list))"
+                        )
+                        assert "directory True" in first, first
+                        second, _ = await model.execute("print('retained',v)")
+                        assert "retained 42" in second, second
+                        await windows_window(lambda: nullcontext(model))
+                        model.finish(verified=True)
+                        print(
+                            f"PASS VS Code Agent chat: {model.count} installed tool calls, prompt visible in the native Chat view.",
+                            flush=True,
+                        )
+                    finally:
+                        approval.cancel()
+                        await asyncio.gather(approval, return_exceptions=True)
+                except Exception:
+                    print(
+                        "Disposable VS Code window:",
+                        (await page.locator("body").inner_text())[-1500:],
+                        flush=True,
+                    )
+                    raise
+        finally:
+            model.finish()
+            (root / "finished").touch()
+            if child.returncode is None:
+                try:
+                    await asyncio.wait_for(child.wait(), 12)
+                except TimeoutError:
+                    killer = await asyncio.create_subprocess_exec(
+                        "taskkill",
+                        "/PID",
+                        str(child.pid),
+                        "/T",
+                        "/F",
+                        stdout=asyncio.subprocess.DEVNULL,
+                    )
+                    await killer.wait()
+                    await child.wait()
+            model.close()
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("binary", type=Path)
+    p.add_argument("config", type=Path)
+    a = p.parse_args()
+    asyncio.run(verify(a.binary.resolve(), a.config.resolve()))

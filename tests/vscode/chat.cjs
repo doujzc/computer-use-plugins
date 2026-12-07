@@ -1,0 +1,39 @@
+// Start the editor's own chat command with its registered local model and MCP tool.
+const fs = require('node:fs/promises')
+const path = require('node:path')
+const vscode = require('vscode')
+
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms))
+exports.run = async () => {
+  const root = process.env.OPENJIUWEN_ACCEPTANCE_DIRECTORY
+  try {
+    const extension = vscode.extensions.getExtension('GitHub.copilot-chat')
+    if (!extension) throw Error('GitHub Copilot Chat is missing from this editor')
+    await extension.activate()
+    await vscode.commands.executeCommand('workbench.mcp.startServer', '*', {waitForLiveTools: true})
+    const until = Date.now() + 60000
+    let tools, models
+    while (Date.now() < until) {
+      tools = vscode.lm.tools.filter(tool => tool.name.endsWith('_computer_use'))
+      models = await vscode.lm.selectChatModels({vendor: 'customendpoint'})
+      if (tools.length === 1 && models.length === 1) break
+      await delay(400)
+    }
+    if (tools.length !== 1 || models.length !== 1) throw Error(`Registered ${tools.length} test tools and ${models.length} loopback models`)
+    const selected = models[0]
+    await fs.writeFile(path.join(root, 'provider.json'), JSON.stringify({model: selected.id, tool: tools[0].name, extension: extension.packageJSON.version}))
+    await vscode.commands.executeCommand('workbench.action.chat.open', {
+      mode: 'agent', query: process.env.OPENJIUWEN_ACCEPTANCE_PROMPT,
+      toolIds: [tools[0].name], modelSelector: {vendor: selected.vendor, id: selected.id},
+    })
+    for (let i=0; i<480; i++) {
+      try { await fs.access(path.join(root, 'finished')); return }
+      catch(error) { if (error.code !== 'ENOENT') throw error }
+      await delay(500)
+    }
+    throw Error('Chat verification did not finish')
+  } catch (error) {
+    await fs.writeFile(path.join(root, 'error.txt'), String(error))
+    throw error
+  }
+}
