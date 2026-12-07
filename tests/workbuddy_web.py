@@ -20,11 +20,20 @@ FLOATING = """() => Array.from(document.querySelectorAll('iframe')).flatMap(fram
     if(getComputedStyle(el).position === 'fixed') {
       const rect = el.getBoundingClientRect();
       if (rect.width > 0 && rect.width < innerWidth && rect.height < innerHeight)
-        return [[Math.round(rect.width), Math.round(rect.height)]];
+        return [[rect.x, rect.y, rect.width, rect.height].map(Math.round)];
     }
   }
   return [];
 })"""
+
+
+async def drag(page, x, y, dx, dy):
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    try:
+        await page.mouse.move(x + dx, y + dy, steps=8)
+    finally:
+        await page.mouse.up()
 
 
 async def open_pip(page):
@@ -78,13 +87,34 @@ class Viewer:
             await title.wait_for(state="visible", timeout=12000)
             boxes = await self.page.evaluate(FLOATING)
             assert len(boxes) == 1 and len(self.page.context.pages) == 1, boxes
-            await self.page.get_by_role(
+            original = boxes[0]
+            header = await title.bounding_box()
+            await drag(
+                self.page,
+                header["x"] + 10,
+                header["y"] + header["height"] / 2,
+                -70,
+                -50,
+            )
+            (moved,) = await self.page.evaluate(FLOATING)
+            x, y, width, height = moved
+            await drag(self.page, x + width - 3, y + height - 3, -55, -30)
+            (resized,) = await self.page.evaluate(FLOATING)
+            close = self.page.get_by_role(
                 "button", name=re.compile("^(关闭|Close)$")
-            ).last.click()
+            ).last
+            await close.click()
             await title.wait_for(state="hidden", timeout=8000)
             assert not await self.page.evaluate(FLOATING)
+            await open_pip(self.page)
+            await title.wait_for(state="visible", timeout=8000)
+            assert len(await self.page.evaluate(FLOATING)) == 1
+            await close.click()
+            await title.wait_for(state="hidden", timeout=8000)
             print(
-                f"PASS host-managed PiP: {pixels[0]} x {pixels[1]} SDK pixels in a {boxes[0][0]} x {boxes[0][1]} floating panel. The host close button removed it.",
+                f"PASS host-managed PiP: {pixels[0]} x {pixels[1]} SDK pixels in a {original[2]} x {original[3]} floating panel. "
+                f"After dragging its title: {original[:2]} -> {moved[:2]}. After dragging its lower right corner: "
+                f"{moved[2:]} -> {resized[2:]}. Closed, reopened and closed through the host UI.",
                 flush=True,
             )
         return result
