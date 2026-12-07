@@ -4,6 +4,8 @@
 
 [宿主清单与适配顺序](ROADMAP.md) · [维护与发布方案](MAINTENANCE.md) · [提出适配建议或跨插件问题](https://github.com/doujzc/computer-use-plugins/issues)
 
+插件开发者可以从[共享 SDK](runtime/README.md)取得预构建的 macOS 和 Windows 驱动及 MCP 服务。
+
 ## 已发布插件
 
 | Agent | 支持平台 | 功能 | 使用与反馈 |
