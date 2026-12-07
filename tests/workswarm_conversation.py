@@ -26,6 +26,37 @@ def port():
         return listener.getsockname()[1]
 
 
+async def stop_apple_workers(binary, root):
+    log = root / "agent.log"
+    if not log.is_file():
+        return
+    # The macOS supervisor starts each worker in its own process group.
+    for pid in set(
+        re.findall(r"\[Supervisor\] worker pid=(\d+)", log.read_text(errors="replace"))
+    ):
+        for attempt in range(16):
+            query = await asyncio.create_subprocess_exec(
+                "ps", "-p", pid, "-o", "command=", stdout=asyncio.subprocess.PIPE
+            )
+            stdout, _ = await query.communicate()
+            cmd = stdout.decode(errors="replace").strip()
+            if (
+                not cmd.startswith(f"{binary} -m jiuwenswarm.server.worker.main ")
+                or f"--socket {root}/" not in cmd
+            ):
+                break
+            if attempt in (0, 12):
+                try:
+                    os.kill(
+                        int(pid), signal.SIGTERM if attempt == 0 else signal.SIGKILL
+                    )
+                except ProcessLookupError:
+                    break
+            await asyncio.sleep(0.25)
+        else:
+            raise RuntimeError(f"WorkSwarm test worker {pid} did not exit")
+
+
 async def verify(binary, config, fixture, windows):
     # WorkSwarm binds a filesystem Unix socket in the workspace on macOS.
     with TemporaryDirectory(
@@ -202,6 +233,8 @@ async def verify(binary, config, fixture, windows):
                     except TimeoutError:
                         child.kill()
                         await child.wait()
+            if os.name != "nt":
+                await stop_apple_workers(binary, root)
             model.close()
 
 

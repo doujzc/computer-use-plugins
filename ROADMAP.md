@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | 已发布 | DeepSeek Harness 普通版 | 安装包包含两个平台的启动器，实测的会话和画中画见[验收记录](hosts/VERIFICATION.md) | [下载普通版](https://github.com/doujzc/dsh-computer-use-openjiuwen/releases/tag/v0.6.0) |
 | 已发布 | DeepSeek Harness 开发版（DSH dev） | 从桌面插件界面安装。对话工具、会话变量和画中画是后续插件的功能参照 | [插件与安装说明](https://github.com/doujzc/dsh-computer-use-openjiuwen-dev) |
-| 已提供安装入口 | Cursor | 交付包含本地 MCP 的插件，从 Cursor 安装并使用，再申请进入 Marketplace | [Cursor 插件](https://cursor.com/changelog/2-5) |
+| Windows CLI 已发现工具 | Cursor | 交付包含本地 MCP 的插件，从 Cursor 安装并使用，再申请进入 Marketplace | [Cursor 插件](https://cursor.com/changelog/2-5) |
 | CLI 双平台、VS Code Windows 已验收 | GitHub Copilot | 提供 VS Code 安装链接和 Copilot CLI 安装入口，各自验证本地会话 | [VS Code](https://code.visualstudio.com/api/extension-guides/ai/mcp) · [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers) |
 | 双平台节点已验收 | OpenClaw | 让 MCP 在用户选定的桌面节点运行，验证 Gateway 发起的操作落在该节点，再通过 ClawHub 分发 | [节点 MCP](https://docs.openclaw.ai/nodes/mcp-and-skills) · [ClawHub](https://docs.openclaw.ai/clawhub/publishing) |
 | CLI macOS 已验收 | Cline | 复用首个可分发的 MCP 安装包，在 Cline 内验收安装后提交官方市场 | [市场收录申请](https://github.com/cline/mcp-marketplace) |

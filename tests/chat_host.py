@@ -164,6 +164,7 @@ startup_wait_ms = 60000
                 (profile / "config.yaml").write_bytes(
                     snippet.read_bytes()
                     + b"\nmodel:\n  default: gpt-4o\n  provider: custom\n  supports_vision: true\nagent:\n  image_input_mode: native\n"
+                    + b"gateway:\n  unmanaged_idle_exit_seconds: 12\n"
                 )
                 commands = []
                 args = [
@@ -410,6 +411,12 @@ startup_wait_ms = 60000
                 child.terminate()
                 await child.wait()
             model.close()
+            if host == "hermes":
+                # The CLI attaches to an independently owned gateway. Its PID
+                # file disappears when its public idle-exit policy shuts it down.
+                async with asyncio.timeout(60):
+                    while (profile / "gateway.pid").exists():
+                        await asyncio.sleep(0.25)
 
 
 if __name__ == "__main__":

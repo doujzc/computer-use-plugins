@@ -27,8 +27,9 @@ macOS 用独立测试窗口记录 mouseDown 和 mouseUp，并检查相邻控件�
 
 - macOS 与 Windows 原生 SDK 通过两个独立 MCP 客户端测试。两条连接的变量独立，重置其中一条后另一条可继续使用。公开 macOS 包使用可继承宿主权限的驱动。Windows 另行通过了原生窗口截图与目标按钮的单击测试。[独立连接](https://github.com/doujzc/computer-use-plugins/actions/runs/47824823965) · [真实窗口](https://github.com/doujzc/computer-use-plugins/actions/runs/47826949331)
 - MCP Apps 测试分别使用支持和未声明 UI 能力的客户端。前者收到预览资源，后者只收到工具。在 Chrome 加载实际发行版预览资源后，点击放大，三种模拟宿主分别产生零条模式请求、`fullscreen`、`pip`。真实宿主的浮窗另行登记。[协议测试](../tests/stdio.py) · [浏览器显示模式测试](../tests/preview_modes.py)
+- Cursor CLI 在 Windows 从新工作区的 `.cursor/mcp.json` 读取正式配置。执行 `agent mcp enable openjiuwen-computer-use` 后，宿主实际连接到服务器并列出了 `computer_use` 和 `computer_use_reset`。完整对话与编辑器界面另验。[Windows 作业](https://github.com/doujzc/computer-use-plugins/actions/runs/47852483407/job/146744552911)
 - Google Antigravity CLI 1.5.25 通过本地包验证。实际安装命令报告 1 个 MCP 服务，插件列表显示已启用。首次对话要求 Google 登录。Qoder CLI 1.1.107 也已从本地项目注册并回读该服务。新用户配置的对话明确返回「Not logged in」。
 - Kiro CLI 3.8.2 在独立配置中通过 `kiro-cli powers install <插件目录>` 安装，已回读缓存里的插件和 MCP 配置。新对话在登录前停止。
-- Claude Desktop / Cowork 的 `.mcpb` 已经用官方打包工具验证和解包。Claude 桌面聊天、Cowork、Cursor、TRAE 及表中注明的桌面 UI 仍须分别验收。[宿主安装说明](README.md)
+- Claude Desktop / Cowork 的 `.mcpb` 已经用官方打包工具验证和解包。Claude 桌面聊天、Cowork、Cursor 编辑器、TRAE 及表中注明的桌面 UI 仍须分别验收。[宿主安装说明](README.md)
 
 WorkSwarm v0.2.8 使用的 AgentCore 默认将 MCP 图像转为长度说明。它通过每个服务的 `include_image_content` 选择是否保留图像。WorkSwarm 创建自定义服务时只转交明确列出的字段，其中缺少这个选项。实测打开 `react.enable_read_image_multimodal` 仍收到长度说明。[AgentCore 图像处理](https://github.com/openJiuwen-ai/agent-core/blob/2e77c1af1b2d284a5a02cbac070397048bc5678f/openjiuwen/core/foundation/tool/mcp/base.py#L59) · [WorkSwarm 服务配置](https://github.com/openJiuwen-ai/jiuwenswarm/blob/v0.2.8/jiuwenswarm/common/mcp_config.py#L133)
