@@ -13,12 +13,21 @@ exports.run = async () => {
   const root = process.env.OPENJIUWEN_ACCEPTANCE_DIRECTORY
   try {
     await vscode.commands.executeCommand('workbench.action.chat.open', {query:'', isPartialQuery:true})
+    if (!vscode.extensions.getExtension('GitHub.copilot-chat')) {
+      // A fresh profile can initially disable the built-in chat extension.
+      // Use the editor's normal Enable All for This Workspace action in this empty test project.
+      await vscode.commands.executeCommand('extension.open', 'GitHub.copilot-chat')
+      const enable = 'workbench.extensions.action.enableAllWorkspace'
+      for (let i=0; i<30 && !(await vscode.commands.getCommands()).includes(enable); i++) await delay(250)
+      await vscode.commands.executeCommand(enable)
+      await vscode.commands.executeCommand('workbench.action.chat.open', {query:'', isPartialQuery:true})
+    }
     let extension
-    for (let attempt=0; attempt<30 && !extension; attempt++) {
+    for (let attempt=0; attempt<60 && !extension; attempt++) {
       extension = vscode.extensions.getExtension('GitHub.copilot-chat')
       if (!extension) await delay(350)
     }
-    if (!extension) throw Error('GitHub Copilot Chat is missing from the active editor. Related extensions: ' + vscode.extensions.all.map(e=>e.id).filter(id=>/github|chat|copilot/i.test(id)).join(', '))
+    if (!extension) throw Error('The editor did not enable its built-in GitHub Copilot Chat provider during setup')
     await extension.activate()
     await vscode.commands.executeCommand('workbench.mcp.startServer', '*', {waitForLiveTools: true})
     const until = Date.now() + 60000
@@ -34,7 +43,7 @@ exports.run = async () => {
     await write(root, 'provider.json', JSON.stringify({model: selected.id, tool: tools[0].name, extension: extension.packageJSON.version}))
     await vscode.commands.executeCommand('workbench.action.chat.open', {
       mode: 'agent', query: process.env.OPENJIUWEN_ACCEPTANCE_PROMPT,
-      toolIds: [tools[0].name], modelSelector: {vendor: selected.vendor, id: selected.id},
+      toolsInclude: [tools[0].name], toolIds: [tools[0].name], modelSelector: {vendor: selected.vendor, id: selected.id},
     })
     for (let i=0; i<480; i++) {
       try { await fs.access(path.join(root, 'finished')); return }

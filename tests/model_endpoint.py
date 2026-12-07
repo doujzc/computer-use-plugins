@@ -41,7 +41,7 @@ OPENCODE_SEARCH = 'return (await search({namespace:"openjiuwen-computer-use"})).
 
 
 class Model:
-    def __init__(self):
+    def __init__(self, *, single_desktop_mcp=False):
         self.steps = queue.Queue()
         self.results = queue.Queue()
         self.waiting = None
@@ -102,6 +102,15 @@ class Model:
                 ]
                 if not desktop:
                     desktop = [n for n in names if n == "computer_use"]
+                if not desktop and single_desktop_mcp:
+                    # VS Code can shorten the single registered server's name on the wire.
+                    candidates = [
+                        name
+                        for name in names
+                        if name.startswith("mcp_") and name.endswith("_computer_use")
+                    ]
+                    if len(candidates) == 1:
+                        desktop = candidates
                 # Some hosts advertise only a dispatcher on the wire and list the
                 # installed MCP tool names in the model context they send with it.
                 discovered_name = None

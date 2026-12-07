@@ -30,6 +30,8 @@
 
 已安装 uv 的用户可在支持 Git 市场的宿主把上表的本地 marketplace 目录替换为 `doujzc/computer-use-plugins`。Git 版本使用固定提交的启动脚本。首次获取 SDK 需要联网。
 
+Codex 的一次性脚本若要求新安装的工具在首轮可见，可使用 `codex exec -c mcp_optional_startup_grace_ms=0 …`。这次调用会按各服务的启动超时等待工具目录。交互式会话在宿主中确认操作；无人值守运行使用为该任务配置的工具许可。[Codex MCP 配置](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
+
 工具名为 `computer_use`，有些宿主会在工具名前加服务名。先让 Agent 读取一个已经打开的应用，再让它在同一会话使用刚才的应用对象。同一条 MCP 连接可以复用变量；各宿主对对话和连接的对应关系分别实测。支持画中画的界面使用宿主提供的预览入口，纯 CLI 直接返回观察和截图。[各入口的核验进度](VERIFICATION.md)
 
 Cline 和 WorkSwarm 的专用配置会在本机临时目录保存当前连接最近八次带图回执。重置连接或正常退出时清理。每张截图保留自己的窗口说明和像素尺寸。WorkSwarm 的文件读取器可能缩小大图，读图所得坐标须按回执的宽高换回原图位置。

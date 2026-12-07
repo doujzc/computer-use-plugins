@@ -8,6 +8,7 @@ import re
 from contextlib import nullcontext
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from uuid import uuid4
 
 from macos_window import check as macos_window
 from model_endpoint import Model
@@ -25,7 +26,7 @@ async def verify(binary, config, mac_fixture):
         project = root / "workspace"
         user.mkdir(parents=True)
         project.mkdir()
-        model = Model()
+        model = Model(single_desktop_mcp=True)
         (user / "settings.json").write_text(
             json.dumps(
                 {
@@ -33,6 +34,7 @@ async def verify(binary, config, mac_fixture):
                     "telemetry.telemetryLevel": "off",
                     "chat.mcp.autostart": "always",
                     "chat.editor.localAgent.enabled": True,
+                    "chat.agentHost.byokModels.enabled": True,
                     "chat.defaultToCopilotHarness": False,
                     "chat.editor.preferCopilotHarness": False,
                     "extensions.autoUpdate": False,
@@ -63,7 +65,12 @@ async def verify(binary, config, mac_fixture):
                 ]
             )
         )
-        (user / "mcp.json").write_bytes(config.read_bytes())
+        installed = json.loads(config.read_bytes())
+        marker = uuid4().hex
+        installed["servers"]["openjiuwen-computer-use"].setdefault("env", {})[
+            "OPENJIUWEN_ACCEPTANCE_ID"
+        ] = marker
+        (user / "mcp.json").write_text(json.dumps(installed), encoding="utf-8")
         extension = Path(__file__).with_name("vscode").resolve()
         env = dict(
             os.environ,
@@ -155,12 +162,16 @@ async def verify(binary, config, mac_fixture):
 
                     async def approve():
                         while True:
-                            button = page.get_by_role(
-                                "button",
-                                name=re.compile(
-                                    r"^(Allow|Allow Once|Allow once|Continue)$"
-                                ),
-                            ).first
+                            button = (
+                                page.get_by_role("button")
+                                .filter(
+                                    has_text=re.compile(
+                                        r"^\s*(Allow|Allow once|Allow (?:Without Review )?in this Session|Continue)\s*$",
+                                        re.IGNORECASE,
+                                    )
+                                )
+                                .first
+                            )
                             if await button.is_visible():
                                 await button.click(timeout=2500)
                             await asyncio.sleep(0.3)
@@ -168,9 +179,9 @@ async def verify(binary, config, mac_fixture):
                     approval = asyncio.create_task(approve())
                     try:
                         first, _ = await model.execute(
-                            "v=42\nprint('directory',isinstance(computer.list_apps(),list))"
+                            "import os\nv=42\nprint('directory',isinstance(computer.list_apps(),list),os.environ.get('OPENJIUWEN_ACCEPTANCE_ID'))"
                         )
-                        assert "directory True" in first, first
+                        assert f"directory True {marker}" in first, first
                         second, _ = await model.execute("print('retained',v)")
                         assert "retained 42" in second, second
                         if mac_fixture:
