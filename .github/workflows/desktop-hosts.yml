@@ -9,7 +9,7 @@ on:
         default: windows-2025
       host:
         type: choice
-        options: [all, vscode, junie, hermes]
+        options: [all, vscode, junie, hermes, openclaw]
         default: all
 
 permissions:
@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        host: ${{ fromJSON(inputs.host == 'all' && '["vscode","junie","hermes"]' || format('["{0}"]', inputs.host)) }}
+        host: ${{ fromJSON(inputs.host == 'all' && '["vscode","junie","hermes","openclaw"]' || format('["{0}"]', inputs.host)) }}
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 20
     steps:
@@ -30,9 +30,23 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
+      - uses: actions/setup-node@v7
+        if: matrix.host == 'openclaw'
+        with:
+          node-version: 24
+      - name: Install the published OpenClaw Gateway and node host
+        if: matrix.host == 'openclaw'
+        run: npm install --prefix .host --no-audit --no-fund openclaw@2026.12.4
+      - uses: actions/checkout@v7
+        if: matrix.host == 'hermes'
+        with:
+          repository: NousResearch/hermes-agent
+          ref: a6d60eda2aa6d0bf59189a79647ca8e35600a141
+          path: .host/hermes
+          persist-credentials: false
       - name: Install Hermes and its MCP extra
         if: matrix.host == 'hermes'
-        run: python -m pip install "hermes-agent[mcp] @ https://github.com/NousResearch/hermes-agent/archive/a6d60eda2aa6d0bf59189a79647ca8e35600a141.tar.gz"
+        run: python -m pip install --editable "./.host/hermes[mcp]"
       - name: Exercise the installed host with the platform's portable kit
         shell: pwsh
         env:
@@ -42,6 +56,8 @@ jobs:
           $dest = Join-Path $env:RUNNER_TEMP 'agent-client'
           if ($env:TEST_HOST -eq 'hermes') {
             $binary = (Get-Command hermes).Source
+          } elseif ($env:TEST_HOST -eq 'openclaw') {
+            $binary = (Resolve-Path '.host/node_modules/openclaw/openclaw.mjs').Path
           } elseif ($env:TEST_HOST -eq 'junie') {
             $platform = if ($IsWindows) { 'windows-amd64' } else { 'macos-aarch64' }
             $hash = if ($IsWindows) { '011ae3668bdf8cb6af9073ea472c38242c27572efc71e5b6551438197862cc26' } else { '19018a64352ece5647e7c44a96f6c9560e4da26a381dcf9bfe254bbe8113ce8b' }

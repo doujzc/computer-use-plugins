@@ -15,10 +15,10 @@ macOS 用独立测试窗口记录 mouseDown 和 mouseUp，并检查相邻控件�
 | Kimi Code CLI 2.9.1 | 真实 CLI 从独立的 `KIMI_CODE_HOME/mcp.json` 加载工具，模型收到 7,047 字节 PNG，一次点击目标，变量复用 | 真实 Windows 会话收到截图，一次点击目标，两个对照保持零次 | [Windows 作业](https://github.com/doujzc/computer-use-plugins/actions/runs/47835808354/job/146686296148)。使用声明了图像输入的模型。Kimi Code 桌面版另验。[会话测试](../tests/chat_host.py) |
 | WorkBuddy 5.11.3 自带执行引擎 CodeBuddy 2.176.0 | 用应用自带的引擎加载安装包配置，模型收到 7,394 字节 PNG，一次点击目标，变量复用 | 待验 | 测试显式让引擎在第一轮加载 MCP。桌面聊天界面的工具发现与预览另验。[会话测试](../tests/chat_host.py) |
 | Codex app-server 0.174.0 / 0.174.0-alpha.17 | 从全新市场安装。按插件 ID 定位服务，取得真实 PNG，一次点击目标。重置 A 后 B 的变量仍可用 | 0.174.0 从安装后的市场加载服务，收到 3,019 字节 PNG，目标一次触发，两个对照为零，重置后第二个会话继续使用变量 | [Windows 作业](https://github.com/doujzc/computer-use-plugins/actions/runs/47835808354/job/146686296055)。Codex 桌面的预览另验。[会话和隔离测试](../tests/codex_host.py) |
-| Qwen Code CLI 0.29.5 | 正式扩展安装后，从宿主的工具检索和调用入口发起操作，模型收到 7,110 字节 PNG，一次点击目标，变量复用 | 待验 | ZIP 0.1.1 为扩展自带启动器。0.1.0 的绝对命令路径导致此宿主跳过服务器。 |
+| Qwen Code CLI 0.29.5 | 正式扩展安装后，从宿主的工具检索和调用入口发起操作，模型收到 7,110 字节 PNG，一次点击目标，变量复用 | 0.1.1 安装后的真实对话完成截图与单击，两个对照为零 | [Windows 作业](https://github.com/doujzc/computer-use-plugins/actions/runs/47838306637/job/146695050911)。ZIP 0.1.1 为扩展自带启动器。0.1.0 的绝对命令路径导致此宿主跳过服务器。 |
 | JiuwenSwarm / WorkSwarm 0.2.8 | 从应用自带的 Agent 与 Gateway 发起真实对话，复用变量，一次点中目标。默认配置及打开原生图像输入的对照里，模型只收到 `[image content: image/png, … base64 chars]` 文本 | 待验 | 文本观察与点击可用。这条自定义 MCP 路线的图像观察暂未通过。 |
 | Cline CLI 3.0.76 | 能列出应用、复用变量、一次点击正确目标。OpenAI-compatible 路线把 MCP 图像序列化为工具消息文本 | 待验 | 该路线的模型端未收到图像块。 |
-| GitHub Copilot 的 VS Code 1.148.0 工具入口 | 独立配置通过 `--add-mcp` 安装。从真实扩展宿主的 `vscode.lm.invokeTool` 确认了服务专属标记、应用枚举与变量复用。此机 VS Code 进程获取的测试窗口标题为空，图像和点击尚待该宿主的系统授权验收 | 待验 | 这个测试直接调用 VS Code 模型工具 API，聊天面板呈现另验 |
+| GitHub Copilot 的 VS Code 1.148.0 工具入口 | 独立配置通过 `--add-mcp` 安装。从真实扩展宿主的 `vscode.lm.invokeTool` 确认了服务专属标记、应用枚举与变量复用。由该宿主启动的 SDK 实测辅助功能与屏幕录制均为未授权；窗口无标题，测试在点击前停止。获得授权后的图像和点击待验 | 待验 | 这个测试直接调用 VS Code 模型工具 API，聊天面板呈现另验 |
 
 ## 安装、协议与待验入口
 
@@ -26,3 +26,5 @@ macOS 用独立测试窗口记录 mouseDown 和 mouseUp，并检查相邻控件�
 - MCP Apps 测试分别使用支持和未声明 UI 能力的客户端。前者收到预览资源，后者只收到工具。显示为画中画需要宿主提供对应的显示模式。没有看到真实对话窗口的宿主不会登记为画中画通过。[协议测试](../tests/stdio.py)
 - Google Antigravity CLI 1.5.25 通过本地包验证。实际安装命令报告 1 个 MCP 服务，插件列表显示已启用。首次对话要求 Google 登录。Qoder CLI 1.1.107 也已从本地项目注册并回读该服务。新用户配置的对话明确返回「Not logged in」。
 - Claude Desktop / Cowork 的 `.mcpb` 已经用官方打包工具验证和解包。桌面聊天和 Cowork 分别验收。Cursor、TRAE、OpenClaw、Hermes、Kiro、Junie 等入口的单独验收持续更新。[宿主安装说明](README.md)
+
+WorkSwarm v0.2.8 使用的 AgentCore 默认将 MCP 图像转为长度说明。它通过每个服务的 `include_image_content` 选择是否保留图像。WorkSwarm 创建自定义服务时只转交明确列出的字段，其中缺少这个选项。实测打开 `react.enable_read_image_multimodal` 仍收到长度说明。[AgentCore 图像处理](https://github.com/openJiuwen-ai/agent-core/blob/2e77c1af1b2d284a5a02cbac070397048bc5678f/openjiuwen/core/foundation/tool/mcp/base.py#L59) · [WorkSwarm 服务配置](https://github.com/openJiuwen-ai/jiuwenswarm/blob/v0.2.8/jiuwenswarm/common/mcp_config.py#L133)

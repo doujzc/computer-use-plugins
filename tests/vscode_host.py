@@ -88,8 +88,10 @@ async def verify(code, config, fixture, windows):
         install = await asyncio.create_subprocess_exec(
             *base, "--add-mcp", json.dumps(server), env=launch_env
         )
-        if await install.wait():
-            raise RuntimeError("VS Code refused --add-mcp")
+        if (status := await install.wait()) != 0:
+            raise RuntimeError(
+                f"VS Code --add-mcp exited with {status} ({status & 0xFFFFFFFF:#x})"
+            )
         client = ExtensionHost(work)
         with (work / "launch.log").open("wb") as log:
             host = await asyncio.create_subprocess_exec(

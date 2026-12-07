@@ -23,6 +23,7 @@ def main():
             "junie",
             "hermes",
             "vscode",
+            "openclaw",
         ),
     )
     parser.add_argument("node_modules", type=Path, nargs="?")
@@ -49,6 +50,8 @@ def main():
     root = Path(__file__).resolve().parents[1]
     if args.name == "codex":
         command = [sys.executable, root / "tests/codex_host.py"]
+    elif args.name == "openclaw":
+        command = [sys.executable, root / "tests/openclaw_host.py"]
     elif args.name == "vscode":
         command = [sys.executable, root / "tests/vscode_host.py"]
     else:
@@ -79,11 +82,12 @@ def main():
             check=True,
         )
         (edition,) = (directory / "installed kit").iterdir()
-        config = (
-            edition / "config" / "vscode.json"
-            if args.name == "vscode"
-            else edition / "marketplace"
-        )
+        if args.name == "vscode":
+            config = edition / "config" / "vscode.json"
+        elif args.name == "openclaw":
+            config = edition / "config" / "openclaw-node.json"
+        else:
+            config = edition / "marketplace"
         command += [options[0].resolve(), config]
         if windows:
             command.append("--windows-fixture")

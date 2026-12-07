@@ -1,0 +1,258 @@
+"""Call the installed SDK on two paired OpenClaw nodes through a local Gateway."""
+
+import argparse
+import asyncio
+import json
+import os
+import socket
+import tempfile
+from contextlib import nullcontext
+from pathlib import Path
+from uuid import uuid4
+
+from macos_window import check as macos_window
+from windows_window import check as windows_window
+
+
+def free_port():
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        return listener.getsockname()[1]
+
+
+def profile(directory, config, token):
+    directory.mkdir()
+    path = directory / "openclaw.json"
+    path.write_text(json.dumps(config))
+    return dict(
+        os.environ,
+        OPENCLAW_HOME=str(directory),
+        OPENCLAW_STATE_DIR=str(directory),
+        OPENCLAW_CONFIG_PATH=str(path),
+        OPENCLAW_GATEWAY_TOKEN=token,
+        OPENCLAW_LOG_LEVEL="warn",
+        NO_COLOR="1",
+    )
+
+
+class NodeTools:
+    def __init__(self, call, node):
+        self.call = call
+        self.node = node["nodeId"]
+        self.routes = {
+            desc["mcp"]["tool"]: desc["mcp"]
+            for desc in node.get("nodePluginTools", [])
+            if desc.get("mcp", {}).get("server") == "openjiuwen-computer-use"
+        }
+        assert {"computer_use", "computer_use_reset"} <= self.routes.keys(), self.routes
+
+    async def invoke(self, tool, args):
+        result = await self.call(
+            "node.invoke",
+            {
+                "nodeId": self.node,
+                "command": "mcp.tools.call.v1",
+                "params": {**self.routes[tool], "arguments": args},
+                "timeoutMs": 60000,
+                "idempotencyKey": str(uuid4()),
+            },
+        )
+        payload = result.get("payload")
+        if isinstance(payload, str):
+            payload = json.loads(payload)
+        if not isinstance(payload, dict) or "content" not in payload:
+            raise RuntimeError(
+                f"Invalid node result structure: {list(result)} / {list(payload or {})[:10]}"
+            )
+        return payload
+
+    async def execute(self, code):
+        payload = await self.invoke(
+            "computer_use", {"title": "Verify target desktop", "code": code}
+        )
+        content = payload["content"]
+        text = "\n".join(p["text"] for p in content if p.get("type") == "text")
+        if payload.get("isError"):
+            raise RuntimeError(text)
+        return text, content
+
+
+async def check(binary, config, windows, fixture):
+    command = (
+        ["node", str(binary)] if binary.suffix in (".js", ".mjs") else [str(binary)]
+    )
+    children = []
+    with tempfile.TemporaryDirectory(
+        prefix="openclaw-desktop-", ignore_cleanup_errors=True
+    ) as base:
+        base = Path(base)
+        token = uuid4().hex
+        port = free_port()
+        gateway_env = profile(
+            base / "gateway",
+            {
+                "gateway": {
+                    "mode": "local",
+                    "port": port,
+                    "bind": "loopback",
+                    "auth": {"mode": "token", "token": token},
+                    "nodes": {
+                        "commands": {"allow": ["mcp.tools.call.v1"]},
+                        "pairing": {"autoApproveLocal": True},
+                    },
+                },
+            },
+            token,
+        )
+
+        async def start(name, env, *args):
+            with (base / (name + ".log")).open("ab") as log:
+                child = await asyncio.create_subprocess_exec(
+                    *command, *args, env=env, cwd=base, stdout=log, stderr=log
+                )
+                children.append(child)
+            return child
+
+        async def rpc(method, params=None):
+            proc = await asyncio.create_subprocess_exec(
+                *command,
+                "gateway",
+                "call",
+                method,
+                "--json",
+                "--url",
+                f"ws://127.0.0.1:{port}",
+                "--token",
+                token,
+                "--timeout",
+                "65000",
+                "--params",
+                json.dumps(params or {}),
+                cwd=base,
+                env=gateway_env,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            )
+            out, err = await proc.communicate()
+            if proc.returncode:
+                raise RuntimeError(
+                    err.decode(errors="replace")[-400:].replace(token, "[test token]")
+                )
+            return json.loads(out)
+
+        async def pair(label, env):
+            args = [
+                "node",
+                "run",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                str(port),
+                "--display-name",
+                label,
+            ]
+            node_proc = await start(label, env, *args)
+            async with asyncio.timeout(140):
+                while True:
+                    nodes = (await rpc("node.list")).get("nodes", [])
+                    for node in nodes:
+                        if (
+                            node.get("displayName") == label
+                            and node.get("connected")
+                            and node.get("nodePluginTools")
+                        ):
+                            return NodeTools(rpc, node)
+                    identity = base / label / "identity" / "device.json"
+                    if identity.exists():
+                        device_id = json.loads(identity.read_bytes())["deviceId"]
+                        for kind, field in (("device", "deviceId"), ("node", "nodeId")):
+                            entries = (await rpc(f"{kind}.pair.list")).get(
+                                "pending", []
+                            )
+                            for item in entries:
+                                if item.get(field) == device_id and (
+                                    kind == "node" or item.get("role") == "node"
+                                ):
+                                    await rpc(
+                                        f"{kind}.pair.approve",
+                                        {"requestId": item["requestId"]},
+                                    )
+                    if node_proc.returncode is not None:
+                        node_proc = await start(label, env, *args)
+                    await asyncio.sleep(0.6)
+
+        try:
+            await start(
+                "gateway",
+                gateway_env,
+                "gateway",
+                "run",
+                "--port",
+                str(port),
+                "--bind",
+                "loopback",
+            )
+            async with asyncio.timeout(120):
+                while True:
+                    try:
+                        await rpc("health")
+                        break
+                    except (RuntimeError, ValueError):
+                        await asyncio.sleep(0.5)
+            clients = []
+            for label in ("desktop-a", "desktop-b"):
+                conf = json.loads(config.read_bytes())
+                server = conf["nodeHost"]["mcp"]["servers"]["openjiuwen-computer-use"]
+                server["env"] = {**server.get("env", {}), "OPENJIUWEN_TEST_NODE": label}
+                env = profile(base / label, conf, token)
+                client = await pair(label, env)
+                clients.append(client)
+                result, _ = await client.execute(
+                    "import os\nnode_marker = os.environ['OPENJIUWEN_TEST_NODE']\nprint('desktop', node_marker, isinstance(computer.list_apps(), list))"
+                )
+                assert f"desktop {label} True" in result, result
+            await clients[0].invoke("computer_use_reset", {})
+            result, _ = await clients[1].execute("print('still', node_marker)")
+            assert "still desktop-b" in result, result
+            result, _ = await clients[0].execute(
+                "print('reset', 'node_marker' not in globals())"
+            )
+            assert "reset True" in result, result
+            if windows:
+                await windows_window(lambda: nullcontext(clients[0]))
+            if fixture:
+                await macos_window(fixture, lambda: nullcontext(clients[0]))
+            print(
+                "PASS: two paired OpenClaw nodes routed to their own SDK and reset independently."
+            )
+        except Exception:
+            for log in base.glob("*.log"):
+                print(
+                    log.name,
+                    log.read_text(errors="replace")[-1300:].replace(
+                        token, "[test token]"
+                    ),
+                    flush=True,
+                )
+            raise
+        finally:
+            for child in reversed(children):
+                if child.returncode is None:
+                    child.terminate()
+                    try:
+                        await asyncio.wait_for(child.wait(), 6)
+                    except TimeoutError:
+                        child.kill()
+                        await child.wait()
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("binary", type=Path)
+    p.add_argument("config", type=Path)
+    p.add_argument("--macos-fixture", type=Path)
+    p.add_argument("--windows-fixture", action="store_true")
+    args = p.parse_args()
+    asyncio.run(
+        check(args.binary, args.config, args.windows_fixture, args.macos_fixture)
+    )

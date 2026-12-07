@@ -190,7 +190,16 @@ startup_wait_ms = 60000
                     )
                 )
                 commands = []
-                args = ["--project", str(work), "--model", "fixture", "--task", PROMPT]
+                args = [
+                    "--project",
+                    str(work),
+                    "--trust-project",
+                    "--model",
+                    "custom:fixture",
+                    "--output-format=json",
+                    "--task",
+                    PROMPT,
+                ]
             elif host == "cline":
                 config = profile / "mcp.json"
                 env.update(CLINE_MCP_SETTINGS_PATH=str(config))
