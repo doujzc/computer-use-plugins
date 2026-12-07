@@ -14,6 +14,31 @@ from windows_window import check as check_window
 PROMPT = "Use openJiuwen computer use on the designated verification window."
 
 
+def connector_policy(config, gateway):
+    (name,) = config["mcpServers"]
+    server = {
+        "name": name,
+        "transport": "stdio",
+        **config["mcpServers"][name],
+        "toolPolicy": {"computer_use": "allow"},
+    }
+    model_entry = {"name": "desktop-test", "labelOverride": "Local integration fixture"}
+    if os.environ.get("CU_TEST_CLAUDE_MODEL_PROFILE") == "sonnet-contract":
+        # Model IDs stay on the test gateway. Only the native picker's API profile changes.
+        model_entry["behavesAs"] = "claude-sonnet-5"
+        print("Loopback desktop-test fixture with the Sonnet API profile.", flush=True)
+    return {
+        "deploymentMode": "3p",
+        "inferenceProvider": "gateway",
+        "inferenceGatewayBaseUrl": gateway.url,
+        "inferenceGatewayApiKey": "local-fixture",
+        "inferenceModels": json.dumps([model_entry]),
+        "managedMcpServers": json.dumps([server]),
+        "disableEssentialTelemetry": "true",
+        "disableNonessentialTelemetry": "true",
+    }
+
+
 @contextmanager
 def user_policy(config, gateway):
     import winreg
@@ -26,29 +51,9 @@ def user_policy(config, gateway):
             continue
         existing.Close()
         raise RuntimeError("An existing Claude policy was found on the runner")
-
-    (name,) = config["mcpServers"]
-    server = {
-        "name": name,
-        "transport": "stdio",
-        **config["mcpServers"][name],
-        "toolPolicy": {"computer_use": "allow"},
-    }
-    values = {
-        "deploymentMode": "3p",
-        "inferenceProvider": "gateway",
-        "inferenceGatewayBaseUrl": gateway.url,
-        "inferenceGatewayApiKey": "local-fixture",
-        "inferenceModels": json.dumps(
-            [{"name": "desktop-test", "labelOverride": "Local integration fixture"}]
-        ),
-        "managedMcpServers": json.dumps([server]),
-        "disableEssentialTelemetry": "true",
-        "disableNonessentialTelemetry": "true",
-    }
     try:
         with winreg.CreateKey(winreg.HKEY_CURRENT_USER, location) as key:
-            for field, value in values.items():
+            for field, value in connector_policy(config, gateway).items():
                 winreg.SetValueEx(key, field, 0, winreg.REG_SZ, value)
         yield
     finally:
@@ -144,15 +149,22 @@ def start_turn(binary, model):
     )
 
 
-def check_connector(family):
-    local = Path(os.environ["LOCALAPPDATA"])
-    cache = local / "Packages" / family / "LocalCache"
+def connector_discovered(log):
     markers = (
         "[custom3p-mcp] connected",
         "'openjiuwen-computer-use'",
         "toolCount: 2",
         "'stdio'",
     )
+    return log.is_file() and any(
+        all(marker in line for marker in markers)
+        for line in log.read_text(errors="replace").splitlines()
+    )
+
+
+def check_connector(family):
+    local = Path(os.environ["LOCALAPPDATA"])
+    cache = local / "Packages" / family / "LocalCache"
     for root in (
         cache / "Roaming",
         cache / "Local",
@@ -160,10 +172,7 @@ def check_connector(family):
         local,
     ):
         log = root / "Claude-3p/logs/main.log"
-        if log.is_file() and any(
-            all(marker in line for marker in markers)
-            for line in log.read_text(errors="replace").splitlines()
-        ):
+        if connector_discovered(log):
             print(
                 "PASS: the official desktop connected to the released stdio server and discovered its two tools.",
                 flush=True,

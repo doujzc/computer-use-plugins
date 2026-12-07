@@ -4,17 +4,24 @@ on:
     inputs:
       route:
         type: choice
-        options: [all, managed, personal, macos]
+        options: [all, managed, personal, macos, macos-managed]
         default: all
       mac_runner:
         type: choice
         options: [macos-26, macos-15, macos-15-intel]
         default: macos-26
+      fixture_model:
+        description: Model profile advertised by the local protocol fixture
+        type: choice
+        options: [opaque, sonnet-contract]
+        default: opaque
 permissions:
   contents: read
+env:
+  CU_TEST_CLAUDE_MODEL_PROFILE: ${{ inputs.fixture_model }}
 jobs:
   desktop:
-    if: inputs.route != 'macos'
+    if: ${{ !startsWith(inputs.route, 'macos') }}
     strategy:
       fail-fast: false
       matrix:
@@ -83,8 +90,12 @@ jobs:
           $exe = Join-Path $package.InstallLocation $app.Executable
           python tests/claude_managed_desktop.py $exe "$($package.PackageFamilyName)!$($app.Id)" "$kit/config/mcp.json"
   macos:
-    if: inputs.route == 'all' || inputs.route == 'macos'
-    runs-on: ${{ inputs.mac_runner }}
+    if: inputs.route == 'all' || startsWith(inputs.route, 'macos')
+    strategy:
+      fail-fast: false
+      matrix:
+        route: ${{ fromJSON(inputs.route == 'all' && '["macos","macos-managed"]' || format('["{0}"]', inputs.route)) }}
+    runs-on: ${{ matrix.route == 'macos-managed' && inputs.mac_runner == 'macos-15-intel' && 'macos-15' || inputs.mac_runner }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -93,7 +104,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - name: Open the published extension in the signed Mac desktop
+      - name: Verify the signed universal Mac desktop
         shell: bash
         run: |
           set -euo pipefail
@@ -103,7 +114,25 @@ jobs:
           ditto -x -k Claude.zip "$RUNNER_TEMP/claude-mac"
           app="$RUNNER_TEMP/claude-mac/Claude.app"
           codesign --verify --strict "$app"
+      - name: Open the published extension in the personal Mac desktop
+        if: matrix.route == 'macos'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
           bundle=openjiuwen-computer-use-0.1.5.mcpb
           curl -fsSL --retry 2 -O "https://github.com/doujzc/computer-use-plugins/releases/download/desktop-plugins-v0.1.5/$bundle"
           echo "6073cef33341306ba09b52c37821edf5568ea030d34253436820c06861660cf7  $bundle" | shasum -a 256 -c -
-          python "$GITHUB_WORKSPACE/tests/claude_desktop_macos.py" "$app" "$RUNNER_TEMP/$bundle"
+          python "$GITHUB_WORKSPACE/tests/claude_desktop_macos.py" "$RUNNER_TEMP/claude-mac/Claude.app" "$RUNNER_TEMP/$bundle"
+      - name: Check the managed Mac connector and submit from the native composer
+        if: matrix.route == 'macos-managed'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          kit=openjiuwen-desktop-macos-arm64-0.1.5.zip
+          curl -fsSL --retry 2 -O "https://github.com/doujzc/computer-use-plugins/releases/download/desktop-plugins-v0.1.5/$kit"
+          echo "4c9b8dcebd989a698071ca745fd5e57049e3802cafb0a554bfb43dbfdbf1fab2  $kit" | shasum -a 256 -c -
+          unzip -q "$kit" -d portable
+          portable/uv run --no-config --no-project --script portable/install.py --prefix "$RUNNER_TEMP/desktop kit"
+          python "$GITHUB_WORKSPACE/tests/claude_managed_macos.py" "$RUNNER_TEMP/claude-mac/Claude.app" "$RUNNER_TEMP/desktop kit/0.1.5/config/mcp.json"

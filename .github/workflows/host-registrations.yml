@@ -56,7 +56,10 @@ jobs:
             if ($LASTEXITCODE) { throw 'Qoder install failed' }
             $bin = (Resolve-Path '.host/node_modules/@qoder-ai/qodercli/bundle/qoder-npm-dispatcher.cjs').Path
           }
-          python tests/host_registration.py $env:TEST_HOST $bin $kit
+          $options = @()
+          if ($env:TEST_HOST -in @('kiro','qoder')) { $options += '--check-admission' }
+          if ($env:TEST_HOST -eq 'qoder') { $env:Path = "$kit;$env:Path" }
+          python tests/host_registration.py $env:TEST_HOST $bin $kit @options
           if ($LASTEXITCODE) { throw 'Host did not register the release' }
           if ($env:TEST_HOST -eq 'antigravity') {
             python tests/antigravity_chat.py $bin $kit

@@ -140,6 +140,11 @@ def main():
         else:
             config = edition / "marketplace"
         command += [options[0].resolve(), config]
+        if (
+            args.name == "cursor"
+            and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
+        ):
+            command.append("--check-admission")
         if windows and args.name != "cursor":
             command.append("--windows-fixture")
         subprocess.run(command, check=True)

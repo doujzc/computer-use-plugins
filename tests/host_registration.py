@@ -1,21 +1,83 @@
 """Install the portable release in an official host's fresh project without a cloud account."""
 
 import argparse
+import asyncio
 import json
 import os
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from host_admission import check_login_required
+from stdio import check as check_stdio
+
 NAME = "openjiuwen-computer-use"
+MARKET_URL = "https://github.com/doujzc/computer-use-plugins.git"
 
 
-def verify(host, binary, edition):
+def qoder_plugins(run, plugin):
+    def listing():
+        return json.loads(run("plugins", "list", "--json"))
+
+    for source in ("local", "desktop-plugins"):
+        identifier = f"{NAME}@{source}"
+        if source == "local":
+            assert "mcp-servers (1)" in run("plugins", "validate", str(plugin))
+            install = str(plugin)
+            original = plugin
+        else:
+            run("plugins", "marketplace", "add", MARKET_URL, "--scope", "project")
+            (market,) = json.loads(run("plugins", "marketplace", "list", "--json"))
+            assert market["name"] == source and market["source"]["url"] == MARKET_URL, (
+                market
+            )
+            repo = Path(market["installLocation"])
+            revision = subprocess.check_output(
+                ["git", "-C", str(repo), "rev-parse", "HEAD"], text=True
+            ).strip()
+            print("Qoder Git marketplace commit:", revision, flush=True)
+            install = identifier
+            original = repo / "plugins" / NAME
+        run("plugins", "install", install, "--scope", "project")
+        (entry,) = listing()
+        assert (entry["id"], entry["scope"], entry["enabled"]) == (
+            identifier,
+            "project",
+            True,
+        ), entry
+        assert entry["resources"]["mcpServers"] == [{"name": NAME, "type": "stdio"}], (
+            entry
+        )
+        manifest = json.loads((original / ".claude-plugin/plugin.json").read_bytes())
+        assert entry["version"] == manifest["version"]
+        cached = json.loads((Path(entry["installPath"]) / ".mcp.json").read_bytes())
+        assert cached == json.loads((original / ".mcp.json").read_bytes())
+        server = cached["mcpServers"][NAME]
+        asyncio.run(
+            asyncio.wait_for(
+                check_stdio([server["command"], *server["args"]]), timeout=150
+            )
+        )
+        for action, enabled in (("disable", False), ("enable", True)):
+            run("plugins", action, identifier, "--scope", "project")
+            (updated,) = listing()
+            assert updated["id"] == identifier and updated["enabled"] is enabled
+        run("plugins", "uninstall", identifier, "--scope", "project")
+        assert not listing()
+        print(
+            f"PASS Qoder {identifier} {entry['version']}: installed, cached stdio checked independently, disabled, enabled and removed.",
+            flush=True,
+        )
+
+
+def verify(host, binary, edition, check_admission=False):
     plugin = edition / "marketplace" / "plugins" / NAME
     expected = json.loads((edition / "config/mcp.json").read_bytes())["mcpServers"][
         NAME
     ]
-    with TemporaryDirectory(prefix="desktop-registration-", dir=edition.parent) as tmp:
+    with TemporaryDirectory(
+        prefix="desktop-registration-", dir=None if host == "qoder" else edition.parent
+    ) as tmp:
         root = Path(tmp)
         profile = root / "profile"
         profile.mkdir()
@@ -65,6 +127,7 @@ def verify(host, binary, edition):
                 encoding="utf-8"
             )
         else:
+            qoder_plugins(run, plugin)
             run(
                 "mcp",
                 "add",
@@ -80,10 +143,15 @@ def verify(host, binary, edition):
                 expected["command"],
                 expected["args"],
             )
-            assert NAME in run("mcp", "list")
+            effective = json.loads(
+                run("mcp", "get", NAME, "--scope", "project", "--json")
+            )
+            assert effective[NAME] == actual, effective
         print(
             f"PASS {host} registered the portable plugin in an isolated project/profile"
         )
+        if check_admission and host in {"qoder", "kiro"}:
+            check_login_required(host, command, root, env)
 
 
 if __name__ == "__main__":
@@ -91,5 +159,8 @@ if __name__ == "__main__":
     parser.add_argument("host", choices=["antigravity", "kiro", "qoder"])
     parser.add_argument("binary", type=Path)
     parser.add_argument("edition", type=Path)
+    parser.add_argument("--check-admission", action="store_true")
     args = parser.parse_args()
-    verify(args.host, args.binary.resolve(), args.edition.resolve())
+    verify(
+        args.host, args.binary.resolve(), args.edition.resolve(), args.check_admission
+    )

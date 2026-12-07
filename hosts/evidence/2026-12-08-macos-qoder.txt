@@ -1,0 +1,12 @@
+macOS 26.6.1 arm64 / Qoder 1.1.107 / desktop kit 0.1.5
+
+PASS: native enumeration, two stdio sessions, variable reuse, scoped reset, MCP Apps negotiation and resource.
+PASS Qoder openjiuwen-computer-use@local 0.1.5: installed, cached stdio checked independently, disabled, enabled and removed.
+Qoder Git marketplace commit: efffb77fa6e8ee8aeb51149690f47341f5c6e84a
+PASS: native enumeration, two stdio sessions, variable reuse, scoped reset, MCP Apps negotiation and resource.
+PASS Qoder openjiuwen-computer-use@desktop-plugins 0.1.5: installed, cached stdio checked independently, disabled, enabled and removed.
+PASS qoder registered the portable plugin in an isolated project/profile
+
+First native chat in a fresh project with the local plugin installed:
+Not logged in · Please run /login
+Exit status: 1

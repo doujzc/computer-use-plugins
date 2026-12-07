@@ -7,8 +7,10 @@ import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from host_admission import check_login_required
 
-def verify(binary, config):
+
+def verify(binary, config, check_admission=False):
     command = (
         ["powershell.exe", "-NoProfile", "-File", str(binary)]
         if binary.suffix == ".ps1"
@@ -55,11 +57,14 @@ def verify(binary, config):
             "openjiuwen-computer-use" in json.loads(config.read_bytes())["mcpServers"]
         )
         print("PASS Cursor CLI discovered the installed server and its two local tools")
+        if check_admission:
+            check_login_required("cursor", command, root, env)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
     parser.add_argument("config", type=Path)
+    parser.add_argument("--check-admission", action="store_true")
     args = parser.parse_args()
-    verify(args.binary.resolve(), args.config)
+    verify(args.binary.resolve(), args.config, args.check_admission)

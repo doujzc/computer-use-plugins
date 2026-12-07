@@ -16,12 +16,12 @@
 | Claude Desktop / Cowork，使用自管推理网关 | 安装对应系统的 ZIP。若管理员允许本地服务，在 Settings → Developer → Edit Config 中合并安装器生成的 `config/mcp.json`；开启桌面扩展的设备从 Settings → Desktop app → Manage → Local MCP servers 进入。管理员统一配置时，在 Connectors 增加名为 `openjiuwen-computer-use` 的 **Local command (stdio)**，从同一文件复制 `command` 和每个 `args` 项，重启应用。[本地服务与托管连接器](https://claude.com/docs/third-party/claude-desktop/extensions) |
 | OpenCode | 将 `opencode.json` 的 `mcp` 项合并到本地项目或用户配置，执行 `opencode mcp list`。桌面应用打开同一个项目。[官方文档](https://opencode.ai/docs/mcp-servers/) |
 | Cline | 在 MCP Servers 的配置页打开 `cline_mcp_settings.json`，加入 `config/cline.json` 中的服务。截图回执提供路径，Agent 用宿主的 `read_files` 读取原图。[官方文档](https://docs.cline.bot/mcp/configuring-mcp-servers) |
-| TRAE 中国版 | 点击安装页的 TRAE 中国版，在 IDE 的 MCP 面板核对启动命令并确认。[官方文档](https://docs.trae.cn/ide_mcp-server-install-links) |
+| TRAE 中国版 | 点击安装页的 TRAE 中国版，在 MCP 面板确认导入。在本地任务中选择内置 **Agent** 即可使用。使用自定义智能体时，在其「工具 → MCP」中勾选 `openjiuwen-computer-use` 和 `computer_use`。[安装链接](https://docs.trae.cn/ide_mcp-server-install-links) · [智能体的工具配置](https://docs.trae.cn/ide_use-mcp-servers-in-agents) |
 | WorkBuddy | 在本地工作环境的 MCP 设置导入 `config/mcp.json` 的服务。已配置同名桌面工具时，核对提供方为 `openjiuwen-computer-use`。[官方文档](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Plug-In) |
 | WorkBuddy Code Web | 把 `config/workbuddy-web.json` 中的服务合并到此宿主的 MCP 配置，启动 `codebuddy --serve` 并打开 Web 对话。操作应用后，在窗口预览选择「放大预览」打开画中画，通过外层「关闭」收起。实时帧暂不可用时，预览会标注「本次操作截图」。[宿主界面能力](https://www.workbuddy.ai/docs/zh/cli/mcp-apps) |
 | Kimi Code | 将 `config/mcp.json` 的服务合并到 `~/.kimi-code/mcp.json`，或放到项目的 `.kimi-code/mcp.json`。CLI 和桌面版分别打开新会话。[官方文档](https://www.kimi.com/code/docs/en/kimi-code-desktop/settings-and-extensions.html) |
 | Qwen Code | 从 `marketplace/plugins/openjiuwen-computer-use` 安装本地扩展，该目录内的 `mcp.json` 提供 MCP 和随包启动器。也可将 `config/mcp.json` 的服务加入 settings.json。[官方文档](https://github.com/QwenLM/qwen-code/blob/main/docs/users/extension/getting-started-extensions.md) |
-| Qoder CLI | 使用 `qoder mcp add --scope project openjiuwen-computer-use -- <command> <args…>`。逐项传入 `config/mcp.json` 里的命令和参数。[官方文档](https://docs.qoder.com/cli/mcp-servers) |
+| Qoder CLI | 执行 `qoder plugins install "<marketplace目录>/plugins/openjiuwen-computer-use"`，再用 `qoder plugins list --json` 确认插件已启用。只在当前项目使用时，安装命令末尾加 `--scope project`。[Qoder 插件管理](https://docs.qoder.com/cli/plugins) |
 | Hermes Agent | 将 `hermes.yaml` 的 `mcp_servers` 项合并到本机 Hermes 配置。自定义视觉模型启用 `model.supports_vision: true` 和 `agent.image_input_mode: native`。macOS 新配置可从已获辅助功能和屏幕录制权限的终端运行 `hermes gateway run`，保持它运行，再在另一终端启动 `hermes chat`。[官方文档](https://github.com/NousResearch/hermes-agent/blob/main/website/docs/user-guide/features/mcp.md) |
 | Kiro | CLI 执行 `kiro-cli powers install "<marketplace目录>/plugins/openjiuwen-computer-use"`。IDE 从 Powers 导入同一目录。该目录包含 Agent Plugins 清单、激活关键词和 MCP 配置。[官方文档](https://kiro.dev/docs/powers/create/) |
 | JetBrains Junie | 将标准 `mcp.json` 的服务并入用户或项目的 `.junie/mcp/mcp.json`。在 CLI 和 IDE 中分别启用。[官方文档](https://junie.jetbrains.com.cn/docs/junie-cli-mcp-configuration.html) |
@@ -30,6 +30,8 @@
 | DSH | 从普通版发行页下载 `.tgz`，在 DSH 的插件管理中安装并打开新对话。开发版和普通版在同一配置中选择一个提供工具。[DSH 普通版 0.6.0](https://github.com/doujzc/dsh-computer-use-openjiuwen/releases/tag/v0.6.0) |
 
 已安装 uv 的用户可在支持 Git 市场的宿主把上表的本地 marketplace 目录替换为 `doujzc/computer-use-plugins`。Git 版本使用固定提交的启动脚本。首次获取 SDK 需要联网。
+
+Qoder 用户也可以直接从总仓安装。先执行 `qoder plugins marketplace add https://github.com/doujzc/computer-use-plugins.git`，再执行 `qoder plugins install openjiuwen-computer-use@desktop-plugins`。已有手工 MCP 配置的用户可用 `qoder mcp get openjiuwen-computer-use --scope project --json` 核对该条目的启动命令。[Qoder MCP 配置](https://docs.qoder.com/cli/mcp-servers)
 
 Codex 的一次性脚本若要求新安装的工具在首轮可见，可使用 `codex exec -c mcp_optional_startup_grace_ms=0 …`。这次调用会按各服务的启动超时等待工具目录。交互式会话在宿主中确认操作；无人值守运行使用为该任务配置的工具许可。[Codex MCP 配置](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
 

@@ -45,4 +45,6 @@ jobs:
           if ($setup.ExitCode) { throw "Installer exited $($setup.ExitCode)" }
           $bin = Get-ChildItem -Path $dest -Recurse -File -Filter $env:EDITOR_FILE | Sort-Object { $_.FullName.Length } | Select-Object -First 1
           if (-not $bin) { throw "Missing $env:EDITOR_FILE. Executables: $((Get-ChildItem $dest -Filter '*.exe').Name)" }
-          python tests/editor_install_link.py $env:EDITOR $bin.FullName "$kit/config"
+          $options = @()
+          if ($env:EDITOR -eq 'trae') { $options += '--inspect-chat' }
+          python tests/editor_install_link.py $env:EDITOR $bin.FullName "$kit/config" @options

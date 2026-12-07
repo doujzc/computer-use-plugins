@@ -31,6 +31,22 @@ def installation_link(editor, config):
     return link, expected
 
 
+def inspect_trae_chat(control):
+    deadline = time.monotonic() + 15
+    labels = set()
+    while time.monotonic() < deadline:
+        labels = desktop_ui.labels(control)
+        if "Log in to start" in labels and "and start your first task" in labels:
+            print(
+                "CHAT NOT RUN: TRAE's first task shows the native 'Log in to start' button."
+            )
+            return
+        time.sleep(0.5)
+    raise RuntimeError(
+        f"Check this fresh native chat before counting a conversation: {sorted(labels)[:60]}"
+    )
+
+
 def stop_editor(process):
     if process.poll() is not None:
         return
@@ -52,7 +68,7 @@ def stop_editor(process):
     process.wait(timeout=15)
 
 
-def verify(editor, binary, config):
+def verify(editor, binary, config, inspect_chat=False):
     mac = sys.platform == "darwin" and editor == "cursor"
     if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted" or not (
         mac or os.name == "nt"
@@ -127,6 +143,8 @@ def verify(editor, binary, config):
                             print(
                                 f"PASS {editor} wrote the release command and all {len(expected['args'])} arguments to {source.name} from its desktop installation link."
                             )
+                            if inspect_chat:
+                                inspect_trae_chat(control)
                             return
                 labels = desktop_ui.labels(control)
                 if not confirmed and any(NAME in label for label in labels):
@@ -188,5 +206,6 @@ if __name__ == "__main__":
     parser.add_argument("host", choices=("cursor", "trae"))
     parser.add_argument("binary", type=Path)
     parser.add_argument("config", type=Path)
+    parser.add_argument("--inspect-chat", action="store_true")
     args = parser.parse_args()
-    verify(args.host, args.binary.resolve(), args.config.resolve())
+    verify(args.host, args.binary.resolve(), args.config.resolve(), args.inspect_chat)
