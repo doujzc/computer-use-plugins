@@ -55,6 +55,13 @@ jobs:
           $platformArgs = @()
           if ($IsWindows) { $platformArgs += '--windows-fixture' }
           python tests/dsh_conversation.py .host/node_modules/@deepseek-ai/dsh/lib/bin.js $archive @platformArgs
+      - name: Operate the floating preview in a DSH Web conversation
+        if: matrix.host == 'dsh' && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python -m pip install playwright==1.59.0
+          $archive = Join-Path $env:RUNNER_TEMP 'dsh-openjiuwen-computer-use-0.6.0.tgz'
+          python tests/dsh_preview.py .host/node_modules/@deepseek-ai/dsh/lib/bin.js $archive
       - uses: actions/checkout@v7
         if: matrix.host == 'hermes'
         with:

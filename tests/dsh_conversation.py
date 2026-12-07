@@ -54,6 +54,27 @@ class Conversation(Client):
                     future.set_result(msg.get("result"))
 
 
+async def install_plugin(cmd, archive, root, env, profile_name):
+    install = await asyncio.create_subprocess_exec(
+        *cmd,
+        "plugin",
+        "--profile",
+        profile_name,
+        "add",
+        str(archive.resolve()),
+        env=env,
+        cwd=root,
+    )
+    if await asyncio.wait_for(install.wait(), 180):
+        raise RuntimeError("DSH plugin installation failed")
+    profile = root / "dsh/profiles" / profile_name / "package.json"
+    manifest = json.loads(profile.read_bytes())
+    bundles = manifest["dsh"]["profile"]["bundles"]
+    if "dsh-openjiuwen-computer-use" not in bundles:
+        bundles.append("dsh-openjiuwen-computer-use")
+        profile.write_text(json.dumps(manifest))
+
+
 async def verify(program, archive, fixture, windows):
     cmd = ["node", program] if program.suffix == ".js" else [program]
     with TemporaryDirectory(prefix="dsh-desktop-") as tmp:
@@ -61,24 +82,7 @@ async def verify(program, archive, fixture, windows):
         env = dict(
             os.environ, DSH_HOME=str(root / "dsh"), DSH_ACCEPTANCE_KEY="local-fixture"
         )
-        install = await asyncio.create_subprocess_exec(
-            *cmd,
-            "plugin",
-            "--profile",
-            "sdk",
-            "add",
-            str(archive.resolve()),
-            env=env,
-            cwd=root,
-        )
-        if await asyncio.wait_for(install.wait(), 180):
-            raise RuntimeError("DSH plugin installation failed")
-        profile = root / "dsh/profiles/sdk/package.json"
-        manifest = json.loads(profile.read_bytes())
-        bundles = manifest["dsh"]["profile"]["bundles"]
-        if "dsh-openjiuwen-computer-use" not in bundles:
-            bundles.append("dsh-openjiuwen-computer-use")
-            profile.write_text(json.dumps(manifest))
+        await install_plugin(cmd, archive, root, env, "sdk")
         model = Model()
         patch = root / "model.json"
         patch.write_text(
