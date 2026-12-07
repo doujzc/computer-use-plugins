@@ -58,6 +58,9 @@ def replayed_call_id(messages, pending):
 
 
 class Model:
+    def desktop_tool(self, name, definition):
+        return name.endswith("computer_use") and "openjiuwen" in name.lower()
+
     def __init__(self, *, single_desktop_mcp=False):
         self.steps = queue.Queue()
         self.results = queue.Queue()
@@ -65,6 +68,7 @@ class Model:
         self.waiting_call = None
         self.received_ids = set()
         self.last_tools = []
+        self.desktop_catalog = {}
         self.last_shape = []
         self.last_parts = []
         self.count = 0
@@ -114,11 +118,7 @@ class Model:
                     if (f := t.get("function", t)).get("name")
                 }
                 names = list(definitions)
-                desktop = [
-                    n
-                    for n in names
-                    if n.endswith("computer_use") and "openjiuwen" in n.lower()
-                ]
+                desktop = [n for n in names if model.desktop_tool(n, definitions[n])]
                 if not desktop:
                     desktop = [n for n in names if n == "computer_use"]
                 if not desktop and single_desktop_mcp:
@@ -189,6 +189,10 @@ class Model:
                 token = None
                 if desktop:
                     model.last_tools = desktop
+                    model.desktop_catalog = {
+                        name: definitions[name].get("description", "")
+                        for name in desktop
+                    }
                     messages = body.get("messages", [])
                     model.last_shape = [
                         (

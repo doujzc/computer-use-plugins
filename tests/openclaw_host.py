@@ -36,6 +36,35 @@ def profile(directory, config, token):
     )
 
 
+class NodeConversation(Model):
+    def desktop_tool(self, name, definition):
+        # The Gateway prefixes colliding node tools and caps their aliases at 64 characters.
+        properties = definition.get("parameters", {}).get("properties", {})
+        return (
+            "openjiuwen-computer-use" in name and {"title", "code"} <= properties.keys()
+        )
+
+    async def execute(self, code):
+        async with asyncio.timeout(70):
+            while not self.desktop_catalog:
+                await asyncio.sleep(0.1)
+        routes = {
+            label: [
+                name
+                for name, description in self.desktop_catalog.items()
+                if description.endswith(f"(node: {label})")
+            ]
+            for label in ("desktop-a", "desktop-b")
+        }
+        assert all(len(names) == 1 for names in routes.values()), routes
+        return await super().execute(
+            {
+                "tool": routes["desktop-b"][0],
+                "arguments": {"title": "Operate desktop-b", "code": code},
+            }
+        )
+
+
 class NodeTools:
     def __init__(self, call, node):
         self.call = call
@@ -89,7 +118,7 @@ async def check(binary, config, windows, fixture):
         base = Path(base)
         token = uuid4().hex
         port = free_port()
-        model = Model()
+        model = NodeConversation()
         session = None
         gateway_env = profile(
             base / "gateway",
@@ -209,7 +238,7 @@ async def check(binary, config, windows, fixture):
                     await asyncio.sleep(0.6)
 
         try:
-            await start(
+            gateway = await start(
                 "gateway",
                 gateway_env,
                 "gateway",
@@ -221,6 +250,10 @@ async def check(binary, config, windows, fixture):
             )
             async with asyncio.timeout(120):
                 while True:
+                    if gateway.returncode is not None:
+                        raise RuntimeError(
+                            f"OpenClaw gateway exited before readiness ({gateway.returncode})"
+                        )
                     try:
                         await rpc("health")
                         break
@@ -238,46 +271,47 @@ async def check(binary, config, windows, fixture):
                     "import os\nnode_marker = os.environ['OPENJIUWEN_TEST_NODE']\nprint('desktop', node_marker, isinstance(computer.list_apps(), list))"
                 )
                 assert f"desktop {label} True" in result, result
-                if label == "desktop-a":
-                    session = "agent:main:desktop-" + uuid4().hex
-                    started = await rpc(
-                        "agent",
-                        {
-                            "sessionKey": session,
-                            "message": "Use openJiuwen Computer Use on desktop-a to operate the verification window.",
-                            "deliver": False,
-                            "idempotencyKey": str(uuid4()),
-                        },
-                    )
-                    assert started.get("runId"), started
-                    answer, _ = await model.execute(
-                        "import os\nmarker=42\nprint('on',os.environ['OPENJIUWEN_TEST_NODE'],isinstance(computer.list_apps(),list))"
-                    )
-                    assert "on desktop-a True" in answer, answer
-                    answer, _ = await model.execute("print('retained',marker)")
-                    assert "retained 42" in answer, answer
-                    if windows:
-                        await windows_window(lambda: nullcontext(model))
-                    if fixture:
-                        await macos_window(fixture, lambda: nullcontext(model))
-                    model.finish(verified=True)
-                    terminal = await rpc(
-                        "agent.wait", {"runId": started["runId"], "timeoutMs": 40000}
-                    )
-                    assert terminal.get("status") == "ok", terminal
-                    history = await rpc(
-                        "chat.history", {"sessionKey": session, "limit": 12}
-                    )
-                    assert "Desktop check complete." in json.dumps(history), (
-                        "Final reply missing from OpenClaw history"
-                    )
-                    print(
-                        f"PASS OpenClaw agent history and {model.count} model-facing calls on desktop-a.",
-                        flush=True,
-                    )
+            session = "agent:main:desktop-" + uuid4().hex
+            started = await rpc(
+                "agent",
+                {
+                    "sessionKey": session,
+                    "message": "Use openJiuwen Computer Use on desktop-b to operate the verification window.",
+                    "deliver": False,
+                    "idempotencyKey": str(uuid4()),
+                },
+            )
+            assert started.get("runId"), started
+            answer, _ = await model.execute(
+                "import os\nmarker=42\nprint('on',os.environ['OPENJIUWEN_TEST_NODE'],isinstance(computer.list_apps(),list))"
+            )
+            assert "on desktop-b True" in answer, answer
+            answer, _ = await model.execute("print('retained',marker)")
+            assert "retained 42" in answer, answer
+            if windows:
+                await windows_window(lambda: nullcontext(model))
+            if fixture:
+                await macos_window(fixture, lambda: nullcontext(model))
+            model.finish(verified=True)
+            terminal = await rpc(
+                "agent.wait", {"runId": started["runId"], "timeoutMs": 40000}
+            )
+            assert terminal.get("status") == "ok", terminal
+            history = await rpc("chat.history", {"sessionKey": session, "limit": 12})
+            assert "Desktop check complete." in json.dumps(history), (
+                "Final reply missing from OpenClaw history"
+            )
+            print(
+                f"PASS OpenClaw agent history and {model.count} model-facing calls on desktop-b.",
+                flush=True,
+            )
+            result, _ = await clients[0].execute(
+                "print('model touched this node', 'marker' in globals())"
+            )
+            assert "model touched this node False" in result, result
             await clients[0].invoke("computer_use_reset", {})
-            result, _ = await clients[1].execute("print('still', node_marker)")
-            assert "still desktop-b" in result, result
+            result, _ = await clients[1].execute("print('still', node_marker, marker)")
+            assert "still desktop-b 42" in result, result
             result, _ = await clients[0].execute(
                 "print('reset', 'node_marker' not in globals())"
             )
@@ -294,6 +328,8 @@ async def check(binary, config, windows, fixture):
                 print(
                     "Last model request:",
                     model.last_shape,
+                    "node tools:",
+                    [name for name in model.last_tools if "openjiuwen" in name],
                     "tool result parts:",
                     model.last_parts,
                     flush=True,
