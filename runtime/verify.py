@@ -2,7 +2,6 @@
 
 import argparse
 import asyncio
-import json
 import os
 import sys
 import sysconfig
@@ -12,32 +11,22 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from computer_use.interaction.read.accessibility import _ax_read
+from computer_use.native.connection import Connection
 from computer_use.paths import installed_backend_unavailable_reason, native_driver
-from computer_use.protocol.session import NATIVE_PROTOCOL_VERSION, decode_hello
+from computer_use.protocol.session import NATIVE_PROTOCOL_VERSION
 
 
-async def handshake(command):
-    process = await asyncio.create_subprocess_exec(
-        command, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-    )
+async def handshake():
+    connection = Connection(lambda: None, allow_global_input=False)
     try:
-        request = {"version": NATIVE_PROTOCOL_VERSION, "id": 0, "method": "hello",
-                   "params": {"globalInputAllowed": False}}
-        process.stdin.write((json.dumps(request) + "\n").encode())
-        await process.stdin.drain()
-        reply = await asyncio.wait_for(process.stdout.readline(), timeout=20)
-        hello = decode_hello(json.loads(reply), False)
+        hello = await connection.connect(timeout_ms=20_000)
         expected = "macos" if sys.platform == "darwin" else "windows"
         if hello["platform"] != expected:
             raise ValueError(f"unexpected native platform: {hello['platform']}")
         print(f"Native handshake: {expected}, protocol {NATIVE_PROTOCOL_VERSION}", flush=True)
     finally:
-        process.stdin.close()
-        try:
-            await asyncio.wait_for(process.wait(), timeout=5)
-        except TimeoutError:
-            process.kill()
-            await process.wait()
+        connection.close()
+        await connection.wait_closed()
 
 
 async def verify(parent_root):
@@ -49,9 +38,10 @@ async def verify(parent_root):
         raise ValueError(f"expected the plugin-owned parent driver, got {driver}")
     if not Path(_ax_read.__file__).is_file():
         raise ValueError("missing Rust extension")
-    await handshake(driver)
+    await handshake()
+    entry = "computer-use-mcp.exe" if os.name == "nt" else "computer-use-mcp"
     parameters = StdioServerParameters(
-        command=str(Path(sysconfig.get_path("scripts")) / ("computer-use-mcp.exe" if os.name == "nt" else "computer-use-mcp")),
+        command=str(Path(sysconfig.get_path("scripts")) / entry),
         args=["--no-allow-global-input"],
         env={k: os.environ[k] for k in ("PYTHONPATH", "COMPUTER_USE_MACOS_DRIVER") if parent_root and k in os.environ},
     )
