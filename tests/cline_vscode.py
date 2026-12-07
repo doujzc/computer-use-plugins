@@ -38,8 +38,9 @@ async def configure(frame, model):
         key = frame.locator('input[type="password"]')
     await key.fill("local-fixture")
     await frame.get_by_text("Use custom base URL", exact=True).click()
-    await frame.get_by_placeholder("Default: https://api.anthropic.com").fill(model.url)
-    await frame.get_by_text("Use custom base URL", exact=True).press("Tab")
+    url_field = frame.locator('input[placeholder="Default: https://api.anthropic.com"]')
+    await url_field.fill(model.url)
+    await url_field.press("Tab")
     await frame.get_by_role("button", name="Continue", exact=True).click()
     prompt = frame.get_by_test_id("chat-input")
     await prompt.fill(
