@@ -4,7 +4,7 @@
 
 | 排期 | 宿主 | 首次交付或核验重点 | 参考入口 |
 | --- | --- | --- | --- |
-| 已发布 | DeepSeek Harness（DSH） | 从桌面插件界面安装。作为画中画、操作监控和会话恢复的参照 | [插件与安装说明](https://github.com/doujzc/dsh-computer-use-openjiuwen) |
+| 已发布 | DeepSeek Harness 开发版（DSH dev） | 从桌面插件界面安装。对话工具、会话变量和画中画是后续插件的功能参照 | [插件与安装说明](https://github.com/doujzc/dsh-computer-use-openjiuwen-dev) |
 | 首批 1 | Cursor | 交付包含本地 MCP 的插件，从 Cursor 安装并使用，再申请进入 Marketplace | [Cursor 插件](https://cursor.com/changelog/2-5) |
 | 首批 2 | GitHub Copilot | 提供 VS Code 安装链接和 Copilot CLI 安装入口，各自验证本地会话 | [VS Code](https://code.visualstudio.com/api/extension-guides/ai/mcp) · [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers) |
 | 首批 3 | OpenClaw | 让 MCP 在用户选定的桌面节点运行，验证 Gateway 发起的操作落在该节点，再通过 ClawHub 分发 | [节点 MCP](https://docs.openclaw.ai/nodes/mcp-and-skills) · [ClawHub](https://docs.openclaw.ai/clawhub/publishing) |
