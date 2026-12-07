@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import json
 import os
+import subprocess
 import sys
 from contextlib import nullcontext
 from pathlib import Path
@@ -33,7 +34,29 @@ async def cli(binary, args, env, cwd, **options):
     )
 
 
-async def verify(host, binary, market, fixture, windows):
+async def wait_for_hermes_gateway(binary, env, work, gateway):
+    async with asyncio.timeout(45):
+        while gateway.returncode is None:
+            try:
+                result = await asyncio.to_thread(
+                    subprocess.run,
+                    [binary, "gateway", "attach", "--json"],
+                    env=env,
+                    cwd=work,
+                    capture_output=True,
+                    timeout=5,
+                )
+                if result.returncode == 0 and json.loads(result.stdout).get("url"):
+                    return
+            except (ValueError, subprocess.TimeoutExpired):
+                pass
+            await asyncio.sleep(0.25)
+    raise RuntimeError(
+        f"Hermes foreground gateway exited with code {gateway.returncode}"
+    )
+
+
+async def verify(host, binary, market, fixture, windows, foreground_gateway=False):
     with TemporaryDirectory(prefix="agent-desktop-") as directory:
         work = Path(directory)
         profile = work / "profile"
@@ -41,6 +64,7 @@ async def verify(host, binary, market, fixture, windows):
         model = Model()
         env = dict(os.environ)
         child = None
+        gateway = None
         try:
             if host == "claude":
                 env.update(
@@ -166,6 +190,17 @@ startup_wait_ms = 60000
                     + b"\nmodel:\n  default: gpt-4o\n  provider: custom\n  supports_vision: true\nagent:\n  image_input_mode: native\n"
                     + b"gateway:\n  unmanaged_idle_exit_seconds: 12\n"
                 )
+                if foreground_gateway:
+                    with (work / "gateway.log").open("wb") as gateway_log:
+                        gateway = await cli(
+                            binary,
+                            ["gateway", "run"],
+                            env,
+                            work,
+                            stdout=gateway_log,
+                            stderr=gateway_log,
+                        )
+                    await wait_for_hermes_gateway(binary, env, work, gateway)
                 commands = []
                 args = [
                     "chat",
@@ -411,9 +446,15 @@ startup_wait_ms = 60000
                 child.terminate()
                 await child.wait()
             model.close()
+            if gateway and gateway.returncode is None:
+                gateway.terminate()
+                try:
+                    await asyncio.wait_for(gateway.wait(), 12)
+                except TimeoutError:
+                    gateway.kill()
+                    await gateway.wait()
             if host == "hermes":
-                # The CLI attaches to an independently owned gateway. Its PID
-                # file disappears when its public idle-exit policy shuts it down.
+                # Both foreground and CLI-managed gateways remove their PID file on exit.
                 async with asyncio.timeout(60):
                     while (profile / "gateway.pid").exists():
                         await asyncio.sleep(0.25)
@@ -439,7 +480,14 @@ if __name__ == "__main__":
     parser.add_argument("marketplace")
     parser.add_argument("--macos-fixture", type=Path)
     parser.add_argument("--windows-fixture", action="store_true")
+    parser.add_argument(
+        "--foreground-gateway",
+        action="store_true",
+        help="Start Hermes gateway run from the test terminal before sending the chat",
+    )
     args = parser.parse_args()
+    if args.foreground_gateway and args.host != "hermes":
+        parser.error("--foreground-gateway applies to Hermes")
     asyncio.run(
         verify(
             args.host,
@@ -447,5 +495,6 @@ if __name__ == "__main__":
             args.marketplace,
             args.macos_fixture,
             args.windows_fixture,
+            args.foreground_gateway,
         )
     )

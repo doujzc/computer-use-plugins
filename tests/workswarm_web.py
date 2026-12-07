@@ -55,6 +55,10 @@ async def register(page, config, landing_page):
         has_text="openjiuwen-computer-use"
     )
     toggle = item.get_by_role("switch")
+    connect = item.get_by_role("button", name=re.compile(r"连接|Connect", re.I))
+    await toggle.or_(connect).first.wait_for(timeout=25_000)
+    if await connect.is_visible():
+        await connect.click()
     await toggle.wait_for(timeout=25_000)
     if await toggle.get_attribute("aria-checked") != "true":
         await toggle.click()
