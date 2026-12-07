@@ -134,7 +134,12 @@ async def verify(binary, config):
                 browser = await p.chromium.connect_over_cdp(
                     "http://127.0.0.1:" + port.read_text().splitlines()[0]
                 )
-                page = browser.contexts[0].pages[0]
+                context = browser.contexts[0]
+                async with asyncio.timeout(45):
+                    while not context.pages:
+                        check()
+                        await asyncio.sleep(0.2)
+                page = context.pages[0]
                 try:
                     async with asyncio.timeout(90):
                         while not (root / "provider.json").exists():
