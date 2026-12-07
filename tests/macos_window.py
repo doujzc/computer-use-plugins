@@ -41,11 +41,6 @@ async def check(bundle, connection):
                     "app.read(view='both', full=True, window=window.window_ref)"
                 )
                 assert title + " icon" in text and title + " poster" in text, text
-                (image,) = [b for b in blocks if b["type"] == "image"]
-                data = base64.b64decode(image["data"], validate=True)
-                assert data.startswith((b"\x89PNG", b"\xff\xd8", b"RIFF")), image[
-                    "mimeType"
-                ]
                 receipt, _ = await client.execute(
                     f"app.element({(title + ' icon')!r}, window=window.window_ref).click()"
                 )
@@ -62,6 +57,26 @@ async def check(bundle, connection):
                     final["front"] == initial["front"]
                     and final["targetFrontAtEvent"] == [initial["front"]] * 2
                 ), final
+                print(
+                    "One directed down/up; adjacent and sibling controls untouched; foreground retained.",
+                    flush=True,
+                )
+                images = [b for b in blocks if b["type"] == "image"]
+                assert len(images) == 1, (
+                    f"Model received {len(images)} images for the target window. "
+                    + repr(
+                        [
+                            line[:180]
+                            for line in text.splitlines()
+                            if "image" in line.lower() or "screenshot" in line.lower()
+                        ][-3:]
+                    )
+                )
+                image = images[0]
+                data = base64.b64decode(image["data"], validate=True)
+                assert data.startswith((b"\x89PNG", b"\xff\xd8", b"RIFF")), image[
+                    "mimeType"
+                ]
             print(
                 f"PASS: {image['mimeType']} ({len(data)} bytes), one directed down/up, adjacent and sibling controls untouched, foreground retained."
             )

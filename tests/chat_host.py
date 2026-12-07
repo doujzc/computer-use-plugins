@@ -17,8 +17,11 @@ PROMPT = "Use the installed openJiuwen desktop tool for the acceptance steps sup
 
 
 async def cli(binary, args, env, cwd, **options):
+    program = (
+        ["node", binary] if Path(binary).suffix in (".cjs", ".mjs", ".js") else [binary]
+    )
     return await asyncio.create_subprocess_exec(
-        binary, *args, env=env, cwd=cwd, **options
+        *program, *args, env=env, cwd=cwd, **options
     )
 
 
@@ -59,6 +62,7 @@ async def verify(host, binary, market, fixture, windows):
                     COPILOT_PROVIDER_BASE_URL=model.url,
                     COPILOT_OFFLINE="true",
                     COPILOT_PROVIDER_TYPE="anthropic",
+                    COPILOT_PROVIDER_VISION="true",
                     COPILOT_PROVIDER_API_KEY="local-fixture",
                 )
                 commands = [
@@ -73,6 +77,85 @@ async def verify(host, binary, market, fixture, windows):
                     "--no-ask-user",
                     "--allow-tool",
                     NAME + "(computer_use)",
+                    "-p",
+                    PROMPT,
+                ]
+            elif host == "kimi":
+                env.update(KIMI_CODE_HOME=str(profile), KIMI_CODE_NO_TELEMETRY="1")
+                server = Path(market) / "plugins" / NAME / "mcp.json"
+                (profile / "mcp.json").write_bytes(server.read_bytes())
+                (profile / "config.toml").write_text(
+                    f'''default_model = "acceptance"
+telemetry = false
+default_permission_mode = "auto"
+[providers.fixture]
+type = "anthropic"
+base_url = "{model.url}"
+api_key = "local-fixture"
+[models.acceptance]
+provider = "fixture"
+model = "claude-sonnet-4-6"
+max_context_size = 200000
+capabilities = ["image_in", "tool_use"]
+[mcp]
+startup_wait_ms = 60000
+'''
+                )
+                commands = []
+                args = ["--model", "acceptance", "-p", PROMPT]
+            elif host == "qwen":
+                env.update(
+                    QWEN_CLI_HOME=str(profile),
+                    QWEN_CONFIG_DIR=str(profile / ".qwen"),
+                    QWEN_USER_CONFIG_DIR=str(profile / ".qwen"),
+                    OPENAI_API_KEY="local-fixture",
+                )
+                source = Path(market) / "plugins" / NAME
+                commands = [
+                    [
+                        "extensions",
+                        "install",
+                        str(source),
+                        "--scope",
+                        "project",
+                        "--consent",
+                    ]
+                ]
+                args = [
+                    "--auth-type",
+                    "openai",
+                    "--openai-base-url",
+                    model.url + "/v1",
+                    "--openai-api-key",
+                    "local-fixture",
+                    "--model",
+                    "gpt-4o",
+                    "--allowed-mcp-server-names",
+                    NAME,
+                    "--allowed-tools",
+                    f"mcp__{NAME}__computer_use",
+                    "--chat-recording",
+                    "false",
+                    "-p",
+                    PROMPT,
+                ]
+            elif host == "workbuddy":
+                env.update(
+                    CODEBUDDY_CONFIG_DIR=str(profile),
+                    CODEBUDDY_BASE_URL=model.url,
+                    CODEBUDDY_MODEL="claude-sonnet-4-6",
+                    CODEBUDDY_API_KEY="local-fixture",
+                )
+                config_path = str(Path(market) / "plugins" / NAME / "mcp.json")
+                commands = []
+                args = [
+                    "--mcp-config",
+                    config_path,
+                    "--strict-mcp-config",
+                    "--allowedTools",
+                    f"mcp__{NAME}__computer_use",
+                    "--permission-mode",
+                    "dontAsk",
                     "-p",
                     PROMPT,
                 ]
@@ -102,6 +185,10 @@ async def verify(host, binary, market, fixture, windows):
                                     "name": "Desktop test",
                                     "tool_call": True,
                                     "attachment": True,
+                                    "modalities": {
+                                        "input": ["text", "image"],
+                                        "output": ["text"],
+                                    },
                                 }
                             },
                         }
@@ -170,14 +257,13 @@ async def verify(host, binary, market, fixture, windows):
                     print(
                         "Host evidence:", model.last_shape, model.last_parts, flush=True
                     )
+                    relevant = [
+                        line
+                        for line in lines
+                        if "error" in line.lower() or "failed" in line.lower()
+                    ]
                     print(
-                        "\n".join(
-                            [
-                                l[:650]
-                                for l in lines
-                                if "error" in l.lower() or "failed" in l.lower()
-                            ][-8:]
-                        ),
+                        "\n".join(line[:600] for line in (relevant or lines)[-10:]),
                         flush=True,
                     )
                     raise
@@ -194,7 +280,9 @@ async def verify(host, binary, market, fixture, windows):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("host", choices=["claude", "copilot", "opencode"])
+    parser.add_argument(
+        "host", choices=["claude", "copilot", "opencode", "qwen", "kimi", "workbuddy"]
+    )
     parser.add_argument("binary")
     parser.add_argument("marketplace")
     parser.add_argument("--macos-fixture", type=Path)

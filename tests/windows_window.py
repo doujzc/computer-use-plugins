@@ -37,11 +37,6 @@ async def check(connection):
                     f"app = computer.app(window_title={title!r})\napp.read(view='both', full=True)"
                 )
                 assert "Target button" in text and "Adjacent button" in text, text
-                (image,) = [block for block in blocks if block["type"] == "image"]
-                data = base64.b64decode(image["data"], validate=True)
-                assert data.startswith((b"\x89PNG", b"\xff\xd8", b"RIFF")), image[
-                    "mimeType"
-                ]
                 receipt, _ = await client.execute(
                     "app.element('Target button').click()"
                 )
@@ -54,6 +49,23 @@ async def check(connection):
                     receipt,
                     result,
                 )
+                print("One click; target count 1, both control counts 0.", flush=True)
+                images = [block for block in blocks if block["type"] == "image"]
+                assert len(images) == 1, (
+                    f"Model received {len(images)} images for the target window. "
+                    + repr(
+                        [
+                            line[:180]
+                            for line in text.splitlines()
+                            if "image" in line.lower() or "screenshot" in line.lower()
+                        ][-3:]
+                    )
+                )
+                image = images[0]
+                data = base64.b64decode(image["data"], validate=True)
+                assert data.startswith((b"\x89PNG", b"\xff\xd8", b"RIFF")), image[
+                    "mimeType"
+                ]
             print(
                 f"PASS: Windows window returned {image['mimeType']} ({len(data)} bytes), target fired once, both controls retained zero clicks."
             )

@@ -58,17 +58,18 @@ async def verify(binary, market, bundle, windows):
         profile = Path(scratch, "profile")
         profile.mkdir()
         env = dict(os.environ, CODEX_HOME=str(profile))
+        program = ["node", binary] if Path(binary).suffix == ".js" else [binary]
         for args in (
             ["plugin", "marketplace", "add", market],
             ["plugin", "add", "openjiuwen-computer-use@desktop-plugins"],
         ):
             installing = await asyncio.create_subprocess_exec(
-                binary, *args, env=env, cwd=scratch
+                *program, *args, env=env, cwd=scratch
             )
             if await installing.wait():
                 raise RuntimeError(f"Codex installation failed: {args}")
         child = await asyncio.create_subprocess_exec(
-            binary,
+            *program,
             "app-server",
             cwd=scratch,
             env=env,

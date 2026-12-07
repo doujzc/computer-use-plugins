@@ -43,6 +43,7 @@ class Model:
         self.last_shape = []
         self.last_parts = []
         self.count = 0
+        self.discoveries = 0
         model = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -175,6 +176,29 @@ class Model:
                 engine = body.get("model") or "desktop-test"
                 content = "Desktop check complete."
                 name = desktop[0] if desktop else ""
+                if not name and model.discoveries < 4:
+                    helpers = {
+                        tool.get("function", tool).get("name"): tool.get(
+                            "function", tool
+                        )
+                        for tool in body.get("tools", [])
+                    }
+                    for helper in ("WaitForMcpServers", "ToolSearch", "SearchTools"):
+                        if helper not in helpers:
+                            continue
+                        shape = helpers[helper].get(
+                            "input_schema", helpers[helper].get("parameters", {})
+                        )
+                        fields = shape.get("properties", {})
+                        args = {
+                            key: "openjiuwen computer_use"
+                            for key in ("query", "search", "keyword")
+                            if key in fields
+                        }
+                        name = helper
+                        model.discoveries += 1
+                        break
+                tool_call = bool(token or (name and not desktop))
                 if anthropic:
                     part = (
                         {
@@ -183,10 +207,10 @@ class Model:
                             "name": name,
                             "input": args,
                         }
-                        if token
+                        if tool_call
                         else {"type": "text", "text": content}
                     )
-                    stop = "tool_use" if token else "end_turn"
+                    stop = "tool_use" if tool_call else "end_turn"
                     message = {
                         "id": message_id,
                         "type": "message",
@@ -199,10 +223,10 @@ class Model:
                     }
                     if not body.get("stream"):
                         return self.reply(message)
-                    start = {**part, **({"input": {}} if token else {"text": ""})}
+                    start = {**part, **({"input": {}} if tool_call else {"text": ""})}
                     delta = (
                         {"type": "input_json_delta", "partial_json": json.dumps(args)}
-                        if token
+                        if tool_call
                         else {"type": "text_delta", "text": content}
                     )
                     events = [
@@ -232,8 +256,8 @@ class Model:
                         "text/event-stream",
                     )
                 base = {"id": message_id, "model": engine, "created": 1}
-                entry = {"role": "assistant", "content": None if token else content}
-                if token:
+                entry = {"role": "assistant", "content": None if tool_call else content}
+                if tool_call:
                     entry["tool_calls"] = [
                         {
                             "id": identifier,
@@ -241,7 +265,7 @@ class Model:
                             "function": {"name": name, "arguments": json.dumps(args)},
                         }
                     ]
-                finish = "tool_calls" if token else "stop"
+                finish = "tool_calls" if tool_call else "stop"
                 if not body.get("stream"):
                     return self.reply(
                         {
@@ -257,7 +281,7 @@ class Model:
                             },
                         }
                     )
-                if token:
+                if tool_call:
                     entry["tool_calls"][0]["index"] = 0
                 chunks = [
                     {
@@ -287,7 +311,7 @@ class Model:
     async def execute(self, code):
         self.steps.put(code)
         try:
-            result = await asyncio.to_thread(self.results.get, True, 65)
+            result = await asyncio.to_thread(self.results.get, True, 90)
         except queue.Empty:
             raise RuntimeError(
                 f"No host tool result; offered tools: {self.last_tools}, requested calls: {self.count}"
