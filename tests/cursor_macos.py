@@ -50,23 +50,27 @@ async def verify(bundle, config):
             Path.home() / ".cursor/mcp.json",
             Path.home() / product["dataFolderName"] / "mcp.json",
             profile / "User/mcp.json",
+            workspace / "profile/User/mcp.json",
             workspace / ".cursor/mcp.json",
         ]
-        process = await asyncio.create_subprocess_exec(
-            binary,
-            "--remote-debugging-address=127.0.0.1",
-            f"--remote-debugging-port={port}",
-            "--force-renderer-accessibility",
-            "--skip-welcome",
-            "--skip-release-notes",
-            "--disable-updates",
-            "--locale=en",
-            "--new-window",
-            workspace,
-            start_new_session=True,
-            stdout=asyncio.subprocess.DEVNULL,
-            stderr=asyncio.subprocess.DEVNULL,
-        )
+        log = workspace / "startup.log"
+        with log.open("wb") as output:
+            process = await asyncio.create_subprocess_exec(
+                binary,
+                f"--user-data-dir={workspace / 'profile'}",
+                "--remote-debugging-address=127.0.0.1",
+                f"--remote-debugging-port={port}",
+                "--force-renderer-accessibility",
+                "--skip-welcome",
+                "--skip-release-notes",
+                "--disable-updates",
+                "--locale=en",
+                "--new-window",
+                workspace,
+                start_new_session=True,
+                stdout=output,
+                stderr=output,
+            )
         try:
             async with async_playwright() as playwright:
                 async with asyncio.timeout(60):
@@ -110,7 +114,7 @@ async def verify(bundle, config):
                                 "button",
                                 name=re.compile(
                                     r"^(Install|Install Server|Install MCP Server|Add Server|Confirm)$",
-                                    re.I,
+                                    re.IGNORECASE,
                                 ),
                             ).first
                             if not confirmed and await install.is_visible():
@@ -119,7 +123,9 @@ async def verify(bundle, config):
                         else:
                             skip = page.get_by_role(
                                 "button",
-                                name=re.compile(r"^(Skip|Skip for now)$", re.I),
+                                name=re.compile(
+                                    r"^(Skip|Skip for now)$", re.IGNORECASE
+                                ),
                             ).first
                             if await skip.is_visible():
                                 await skip.click(timeout=3500)
@@ -142,6 +148,13 @@ async def verify(bundle, config):
                 raise RuntimeError(
                     f"Cursor did not persist the released service, confirmation clicked={confirmed}"
                 )
+        except Exception:
+            print(
+                "Installed editor startup:",
+                log.read_text(errors="replace")[-2000:],
+                flush=True,
+            )
+            raise
         finally:
             await stop_editor(process)
 

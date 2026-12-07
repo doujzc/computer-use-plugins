@@ -6,7 +6,7 @@
 
 | 宿主 | 安装入口 |
 | --- | --- |
-| Codex | 执行 `codex plugin marketplace add "<marketplace目录>"`，再执行 `codex plugin add openjiuwen-computer-use@desktop-plugins`。打开新对话。[官方文档](https://developers.openai.com/codex/plugins/) |
+| Codex | 执行 `codex plugin marketplace add "<marketplace目录>"`，再执行 `codex plugin add openjiuwen-computer-use@desktop-plugins`。在桌面版新对话里输入 `@openjiuwen` 并选择 **openJiuwen Computer Use**。[官方文档](https://developers.openai.com/codex/plugins/) |
 | Claude Code | 执行 `claude plugin marketplace add "<marketplace目录>"`，再执行 `claude plugin install openjiuwen-computer-use@desktop-plugins`。在已信任的工作区启动会话。[官方文档](https://code.claude.com/docs/en/plugins/manifest-reference) |
 | Copilot CLI | 执行 `copilot plugin marketplace add "<marketplace目录>"` 和 `copilot plugin install openjiuwen-computer-use@desktop-plugins`，用 `copilot mcp list` 核对来源为 Plugin。[官方文档](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference) |
 | GitHub Copilot in VS Code | 点击安装页的 VS Code，确认服务器后在本地窗口的 Chat 工具列表中启用。手工配置使用 `vscode.json`。[官方文档](https://code.visualstudio.com/api/extension-guides/ai/mcp) |

@@ -33,8 +33,11 @@ jobs:
           bundles=("$RUNNER_TEMP/cursor-dmg/"*.app)
           test "${#bundles[@]}" -eq 1 && test -d "${bundles[0]}"
           bundle="${bundles[0]}"
-          codesign --verify --strict "$bundle"
+          mkdir -p "$HOME/Applications"
+          installed="$HOME/Applications/$(basename "$bundle")"
+          ditto "$bundle" "$installed"
+          codesign --verify --strict "$installed"
           python "$GITHUB_WORKSPACE/packaging/build.py" dist --asset-cache assets
           unzip -q dist/openjiuwen-desktop-macos-arm64-*.zip -d kit
           kit/uv run --no-config --no-project --script kit/install.py --prefix "$RUNNER_TEMP/Desktop Plugins"
-          python "$GITHUB_WORKSPACE/tests/cursor_macos.py" "$bundle" "$RUNNER_TEMP/Desktop Plugins/"*/config
+          python "$GITHUB_WORKSPACE/tests/cursor_macos.py" "$installed" "$RUNNER_TEMP/Desktop Plugins/"*/config
